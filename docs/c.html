@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C side (TCP) · Library Rewards Documentation</title>
+<meta name="description" content="server.c and client.c explained, the socket call order, the accept loop, pthread and the TCP handshake.">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐳</text></svg>">
+<script src="assets/nav.js"></script>
+<script src="assets/app.js" defer></script>
+</head>
+<body data-page="c">
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<header class="topbar"></header>
+
+<div class="shell">
+  <aside class="sidebar" aria-label="Documentation navigation"></aside>
+
+  <div class="main">
+    <main class="content" id="main-content">
+      <article>
+        <span class="eyebrow">How it works</span>
+        <h1>C side (TCP)</h1>
+        <p class="lede">
+          Two files: <code>server-c/server.c</code> and <code>client-c/client.c</code>. It does the
+          same job as the Python side, but with TCP sockets and POSIX threads. TCP means a
+          connection is opened first, data is reliable and ordered, and the connection is closed at
+          the end.
+        </p>
+
+        <div class="callout note">
+          <div>
+            <span class="callout-title">This is Adam's part</span>
+            If you are Adam, this is the section to learn cold. The seven socket calls in order are
+            the classic exam question — memorise them.
+          </div>
+        </div>
+
+        <h2 id="what-the-c-side-does">What the C side does</h2>
+        <p>
+          The C server listens on <strong>TCP port 5001</strong>. It does the same four commands and
+          the same <code>+10</code> every 30 seconds, but with a <strong>pthread</strong> and the
+          classic socket calls. The C client opens a new connection for every request.
+        </p>
+
+        <h2 id="the-files">The files</h2>
+        <div class="filetree">
+<span class="dir">library-rewards/</span>
+├── <span class="dir">server-c/</span>
+│   ├── <span class="dir">server.c</span>     <span class="note">← the TCP server</span>
+│   └── Dockerfile     <span class="note">Debian + gcc + libmariadb-dev</span>
+└── <span class="dir">client-c/</span>
+    ├── <span class="dir">client.c</span>     <span class="note">← the menu</span>
+    └── Dockerfile     <span class="note">same build tools, no database library</span>
+        </div>
+
+        <div class="callout note">
+          <div>
+            <span class="callout-title">Why compile inside Docker?</span>
+            The image always has the right compiler and libraries, and every teammate gets the same
+            result. Your Ubuntu machine does not need gcc or MySQL headers installed. The compile
+            happens during <code>docker compose build</code>.
+          </div>
+        </div>
+
+        <h2 id="server-c-function-by-function">server.c, function by function</h2>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Function</th><th>What it does in plain words</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><code>db_connect()</code></td>
+                <td>Calls <code>mysql_init</code> and <code>mysql_real_connect</code> with values from
+                <code>getenv</code>. If it fails, it prints the MySQL error, sleeps 3 seconds and tries
+                again, forever.</td>
+              </tr>
+              <tr>
+                <td><code>updater()</code></td>
+                <td>The thread function. Forever: sleep 30 seconds, connect to MySQL, split
+                <code>MY_USERS</code> on commas, and for each name run <code>UPDATE ... points + 10
+                WHERE user = ... AND in_library = 1</code>. Counts affected rows and logs the total.</td>
+              </tr>
+              <tr>
+                <td><code>is_mine()</code></td>
+                <td>Copies <code>MY_USERS</code> and walks it with <code>strtok_r</code>. Returns 1
+                only if the student is in this server's list.</td>
+              </tr>
+              <tr>
+                <td><code>set_status()</code></td>
+                <td>Handles <code>ENTER</code>/<code>EXIT</code>. Rejects other servers' students,
+                reads the current <code>in_library</code> value, then updates it only if it actually
+                changes — stamping <code>entered_at</code> or <code>left_at</code> at the same time.
+                Points are never touched.</td>
+              </tr>
+              <tr>
+                <td><code>handle()</code></td>
+                <td>Reads the command with <code>sscanf</code>, calls <code>set_status</code> for
+                <code>ENTER</code>/<code>EXIT</code>, otherwise reads all rows ordered by points and
+                builds either the <code>RANK</code> list or one <code>GET</code> line.</td>
+              </tr>
+              <tr>
+                <td><code>main()</code></td>
+                <td>Waits for MySQL, starts the tick thread with <code>pthread_create</code>, then
+                creates the TCP socket and runs <code>accept → recv → handle → send → close</code>
+                forever.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="the-socket-calls-in-order">The socket calls in order</h2>
+        <p>Say these seven words in this order and you can answer the classic exam question:</p>
+
+        <pre><code>socket()  -&gt; create the endpoint
+bind()    -&gt; attach it to 0.0.0.0:5001
+listen()  -&gt; mark it as a server socket with a waiting queue
+accept()  -&gt; take the next client connection (new socket)
+recv()    -&gt; read the client's command
+send()    -&gt; write the reply
+close()   -&gt; release the connection</code></pre>
+
+        <div class="callout warning">
+          <div>
+            <span class="callout-title">listen() does not accept anything</span>
+            <code>listen()</code> only prepares the queue. <code>accept()</code> is the call that
+            blocks until a client arrives, and it returns a <em>new</em> file descriptor for that one
+            conversation.
+          </div>
+        </div>
+
+        <h2 id="the-30-second-thread">The 30-second thread</h2>
+        <p>Exactly the same rule as Python:</p>
+        <pre><code>snprintf(q, sizeof q,
+         "UPDATE user_scores SET points = points + 10 "
+         "WHERE user = '%s' AND in_library = 1", u);
+mysql_query(c, q);</code></pre>
+        <p>
+          The server loops only over its own <code>MY_USERS</code>, and the SQL guard stops outside
+          students from earning. <code>mysql_affected_rows</code> tells you how many rows matched,
+          which is why the log says <code>Updated +10 for 1 student(s) inside the library</code>.
+        </p>
+
+        <p>The thread is created like this:</p>
+        <pre><code>pthread_t t;
+pthread_create(&amp;t, NULL, updater, NULL);
+pthread_detach(t);</code></pre>
+        <p>
+          <code>pthread_create</code> starts a second flow of control inside the same process,
+          running <code>updater</code>. The main thread immediately goes back to
+          <code>accept()</code>, so the server can answer clients while the tick thread sleeps.
+          <code>pthread_detach</code> tells the system that nobody will <code>pthread_join</code> it,
+          so its resources are cleaned up automatically when it ends.
+        </p>
+
+        <h2 id="the-accept-loop">The accept loop</h2>
+        <pre><code>int cfd = accept(s, NULL, NULL);
+char buf[256];
+ssize_t r = recv(cfd, buf, sizeof buf - 1, 0);
+if (r &gt; 0) {
+    buf[r] = 0;
+    handle(buf, out, sizeof out);
+    send(cfd, out, strlen(out), 0);
+}
+close(cfd);</code></pre>
+        <p>
+          This server handles <strong>one request per connection</strong>. It reads once, replies
+          once, closes. That is why the C client opens a new connection for every menu action. It is
+          simple, and it makes the TCP handshake appear clearly in a packet capture. The tick thread
+          is separate, so points still update while the main thread waits in <code>accept()</code>.
+        </p>
+
+        <h2 id="client-c-function-by-function">client.c, function by function</h2>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><code>ask(msg, reply)</code></td>
+                <td><code>getaddrinfo</code> turns <code>server-c</code> into an IP address.
+                <code>socket</code> creates a TCP socket, <code>connect</code> performs the
+                handshake, <code>send</code> writes the command, <code>recv</code> reads until the
+                server closes, then <code>close</code> and <code>freeaddrinfo</code>.</td>
+              </tr>
+              <tr>
+                <td><code>say(reply)</code></td>
+                <td>Splits at the first <code>|</code> and prints <code>[OK] ...</code> or
+                <code>[ERROR] ...</code>.</td>
+              </tr>
+              <tr>
+                <td><code>show_points()</code></td>
+                <td>Sends <code>GET &lt;user&gt;</code> and parses the five fields with
+                <code>sscanf</code>, then prints points, medal, inside/outside and time.</td>
+              </tr>
+              <tr>
+                <td><code>main()</code></td>
+                <td>Reads <code>SERVER_HOST</code>, <code>SERVER_PORT</code> and
+                <code>STUDENT</code> from the environment, then runs the 1–5 menu.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout note">
+          <div>
+            <span class="callout-title">No retry loop in the C client</span>
+            TCP already retransmits lost packets, so the client does not need to. If the server is
+            down, <code>connect</code> fails immediately and the client prints
+            <code>[ERROR] cannot connect to server</code>. That is the opposite behaviour from UDP,
+            and a very good comparison to mention.
+          </div>
+        </div>
+
+        <h2 id="try-it-yourself">Try it yourself</h2>
+
+        <h3 id="exercise-1-make-points-faster">Exercise 1 — Make points faster</h3>
+        <p>Open the server file, find <code>sleep(30)</code> inside <code>updater()</code>, change it to <code>sleep(10)</code>, save, then rebuild the C server and watch:</p>
+        <pre><code>nano server-c/server.c
+docker compose up --build -d server-c
+docker compose logs -f server-c</code></pre>
+        <p>Enter a student in the C client and you will see a tick every 10 seconds. Change it back to 30 and rebuild.</p>
+
+        <h3 id="exercise-2-see-the-compile-step">Exercise 2 — See the compile step</h3>
+        <pre><code>docker compose build --no-cache server-c</code></pre>
+        <p>In the output you will find the line that compiles your code, roughly:</p>
+        <pre><code>gcc -o server server.c -lmariadb -lpthread</code></pre>
+        <p>
+          <code>-lmariadb</code> links the MariaDB/MySQL client library so <code>mysql_*</code>
+          functions exist. <code>-lpthread</code> links the thread library so <code>pthread_*</code>
+          functions exist. <code>--no-cache</code> forces the compile to run again so you can see it.
+        </p>
+
+        <h3 id="exercise-3-stop-the-server">Exercise 3 — Stop the server</h3>
+        <pre><code>docker compose stop server-c</code></pre>
+        <p>
+          Run the C client and choose 3. It should fail straight away with
+          <code>[ERROR] cannot connect to server</code>. Start it again with
+          <code>docker compose start server-c</code>. There is no retry line because TCP reports the
+          failure immediately.
+        </p>
+
+        <h3 id="exercise-4-the-wrong-student">Exercise 4 — The wrong student</h3>
+        <pre><code>echo "ENTER adila" | nc -w2 localhost 5001
+echo "GET adila"   | nc -w2 localhost 5001</code></pre>
+        <p>
+          You should see <code>ERROR|not my student</code>, then a normal
+          <code>adila|...|...|...|OUT</code> line. Also notice that with TCP there is no
+          <code>-u</code> flag, and the server closes the connection after one reply.
+        </p>
+
+        <h2 id="questions-you-should-be-able-to-answer">Questions you should be able to answer</h2>
+
+        <h3 id="q1-what-does-the-server-do-every-30-seconds">1. What does the C server do every 30 seconds? Which function?</h3>
+        <p>
+          <code>updater()</code> runs in a pthread. Every 30 seconds it connects to MySQL and, for
+          each name in <code>MY_USERS</code>, runs <code>UPDATE ... points = points + 10 WHERE user =
+          ... AND in_library = 1</code>. It logs how many students were inside.
+        </p>
+
+        <h3 id="q2-why-only-inside-earns">2. Why does only a student inside the library earn points?</h3>
+        <p>
+          The SQL <code>WHERE in_library = 1</code> matches only rows for students who are currently
+          inside. Outside rows are never updated.
+        </p>
+
+        <h3 id="q3-exit-and-re-enter">3. What happens to the points when a student exits? When they enter again?</h3>
+        <p>
+          <code>EXIT</code> only sets <code>in_library = 0</code>. The points stay in the database.
+          <code>ENTER</code> sets it back to 1, and the next tick continues adding to the same
+          balance.
+        </p>
+
+        <h3 id="q4-what-does-pthread-create-do">4. What does <code>pthread_create</code> do? Why do we need a thread?</h3>
+        <p>
+          It starts a new thread running <code>updater()</code> while the main thread continues to
+          <code>accept()</code> clients. Without it, the server would sleep for 30 seconds inside the
+          tick and could not answer anyone during that time.
+        </p>
+
+        <h3 id="q5-the-seven-calls">5. What do socket, bind, listen, accept, recv, send and close do?</h3>
+        <p>
+          <code>socket</code> creates the endpoint; <code>bind</code> attaches it to the address and
+          port; <code>listen</code> marks it as a server socket and sets the waiting queue;
+          <code>accept</code> takes the next connection and returns a new socket; <code>recv</code>
+          reads bytes; <code>send</code> writes bytes; <code>close</code> releases the socket.
+        </p>
+
+        <h3 id="q6-what-is-sock-stream">6. What is <code>SOCK_STREAM</code>? How is TCP different from UDP?</h3>
+        <p>
+          <code>SOCK_STREAM</code> is TCP: a connection is opened with a handshake, data arrives in
+          order, and lost data is retransmitted. UDP is connectionless and does not guarantee
+          delivery or order. The C side uses STREAM; the Python side uses DGRAM.
+        </p>
+
+        <h3 id="q7-why-libmariadb-dev">7. Why does the Dockerfile install <code>libmariadb-dev</code>?</h3>
+        <p>
+          It provides the MySQL/MariaDB client headers (such as <code>mysql.h</code>) and the library
+          needed to compile and link the server against MySQL. Without it, gcc would fail on the
+          <code>mysql_*</code> functions.
+        </p>
+
+        <h3 id="q8-what-is-the-handshake">8. What is the TCP handshake?</h3>
+        <p>
+          The three-step start of a connection: the client sends SYN, the server replies SYN-ACK, and
+          the client sends ACK. After that, both sides can send data. In a capture you see
+          <code>[S]</code>, <code>[S.]</code> and <code>[.]</code>.
+        </p>
+
+        <h3 id="q9-why-new-connection-per-request">9. Why does every client request open a new TCP connection?</h3>
+        <p>
+          The server is written to handle one request per connection: accept, recv once, send, close.
+          The client mirrors that: each <code>ask()</code> opens a connection, sends one line, reads
+          until close, and closes. It is simple and makes the handshake visible.
+        </p>
+
+        <h3 id="q10-bind-vs-accept">10. What is the difference between bind and accept?</h3>
+        <p>
+          <code>bind</code> gives the server socket its fixed address and port. <code>accept</code>
+          waits for a client and returns a new socket for that specific connection. Bind happens
+          once; accept happens for every client.
+        </p>
+
+        <div class="callout tip">
+          <div>
+            <span class="callout-title">One-sentence summary for Adam</span>
+            "The C side is a TCP server on 5001 that uses a pthread to add +10 every 30 seconds to its
+            own students while they are inside, and a menu client that opens a connection, sends one
+            command, reads the reply and closes."
+          </div>
+        </div>
+      </article>
+    </main>
+
+    <aside class="toc" aria-label="On this page"></aside>
+  </div>
+</div>
+</body>
+</html>

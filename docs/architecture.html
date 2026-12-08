@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture · Library Rewards Documentation</title>
+<meta name="description" content="How Library Rewards fits together: six containers on one network, one shared MySQL table, a simple text protocol and a 30-second tick.">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐳</text></svg>">
+<script src="assets/nav.js"></script>
+<script src="assets/app.js" defer></script>
+</head>
+<body data-page="architecture">
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<header class="topbar"></header>
+
+<div class="shell">
+  <aside class="sidebar" aria-label="Documentation navigation"></aside>
+
+  <div class="main">
+    <main class="content" id="main-content">
+      <article>
+        <span class="eyebrow">How it works</span>
+        <h1>Architecture</h1>
+        <p class="lede">
+          Read this once and you can explain the whole system. Six containers, one database,
+          one network, one simple text language, and one rule that explains everything:
+          <em>inside earns, outside does not, and leaving never deletes points.</em>
+        </p>
+
+        <h2 id="the-big-picture">The big picture</h2>
+        <p>
+          Two client/server pairs share one database. The Python pair uses UDP; the C pair uses
+          TCP. They never talk to each other directly — they only meet inside MySQL.
+        </p>
+
+        <pre><code>        ┌──────────────┐            ┌──────────────┐
+        │  client-py   │            │  client-c    │
+        │   (menu)     │            │   (menu)     │
+        └──────┬───────┘            └──────┬───────┘
+               │ UDP :5002                 │ TCP :5001
+        ┌──────▼───────┐            ┌──────▼───────┐
+        │  server-py   │            │  server-c    │
+        │ +10 / 30 s   │            │ +10 / 30 s   │
+        └──────┬───────┘            └──────┬───────┘
+               │                           │
+               └───────────┬───────────────┘
+                    ┌──────▼──────┐        ┌──────────────────┐
+                    │     db      │◄───────┤    dashboard     │
+                    │ user_scores │ SELECT │  reads only      │
+                    │   :3306     │        │  HTTP :8080      │
+                    └─────────────┘        └──────────────────┘
+
+          all on one private network: library-net</code></pre>
+
+        <p>Points live in MySQL, not in the programs. That is the single most important design decision:</p>
+        <ul>
+          <li>Both servers and both clients see the same numbers.</li>
+          <li>A restart does not lose points (the volume keeps them).</li>
+          <li>Each server reads the database <em>before</em> it replies, so replies are always current.</li>
+        </ul>
+
+        <h2 id="container-by-container">Container by container</h2>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Container</th><th>Type</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><code>db</code></td><td>Database</td>
+                <td>Runs MySQL 8.0. Holds <code>user_scores</code>. Starts first; the servers wait for its health check.</td>
+              </tr>
+              <tr>
+                <td><code>server-py</code></td><td>Server · UDP</td>
+                <td>Listens on 5002. Answers <code>ENTER</code>/<code>EXIT</code>/<code>GET</code>/<code>RANK</code> for <code>adila</code> and <code>faiq</code>, and runs a background thread that adds <code>+10</code> every 30 s.</td>
+              </tr>
+              <tr>
+                <td><code>server-c</code></td><td>Server · TCP</td>
+                <td>Listens on 5001. Same job with a pthread, for <code>adam</code> and <code>syafi</code>. Handles one request per connection.</td>
+              </tr>
+              <tr>
+                <td><code>client-py</code></td><td>Client · UDP</td>
+                <td>A menu. Sends one message at a time. Times out after 3 s per try and retries three times.</td>
+              </tr>
+              <tr>
+                <td><code>client-c</code></td><td>Client · TCP</td>
+                <td>A menu. Opens a new connection per request, sends one line, reads the reply, closes.</td>
+              </tr>
+              <tr>
+                <td><code>dashboard</code></td><td>Monitor · HTTP</td>
+                <td>Listens on 8080. Runs one <code>SELECT</code> per request and serves the state as JSON and a web page. It never writes, so it cannot change points or library state.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout note">
+          <div>
+            <span class="callout-title">Each server has a copy of the same rules</span>
+            The two servers do the same job with different transports on purpose. That is the
+            assignment: compare TCP and UDP fairly, with the same database, commands and points rule.
+          </div>
+        </div>
+
+        <h2 id="the-network">The network</h2>
+        <p>
+          Docker gives each container its own isolated computer, but puts them all on one private
+          bridge network called <code>library-net</code>. Inside that network, a container reaches
+          another by its <strong>service name</strong>, not an IP address:
+        </p>
+        <ul>
+          <li>The servers connect to the database at <code>db:3306</code>.</li>
+          <li>The Python client sends to <code>server-py:5002</code>.</li>
+          <li>The C client connects to <code>server-c:5001</code>.</li>
+        </ul>
+        <p>
+          Docker also does internal DNS on that network, so those names always resolve. This is why
+          the clients must be started with <code>docker compose run</code> — they need to be <em>on</em>
+          the network to resolve the names.
+        </p>
+
+        <h2 id="the-database-table">The database table</h2>
+        <p>One table, one row per student:</p>
+        <pre><code>user_scores
+┌──────────┬────────┬────────────┬────────────┬────────────┬────────────────────┐
+│ user     │ points │ in_library │ entered_at │ left_at    │ datetime_stamp     │
+├──────────┼────────┼────────────┼────────────┼────────────┼────────────────────┤
+│ syafi    │  20    │     0      │     NULL   │    NULL    │ 2026-12-05 10:30:00│
+│ faiq     │  10    │     0      │     NULL   │    NULL    │ ...                │
+│ adam     │   0    │     1      │ 10:31:04   │    NULL    │ ...                │
+│ adila    │   0    │     0      │ 10:20:11   │ 10:28:57   │ ...                │
+└──────────┴────────┴────────────┴────────────┴────────────┴────────────────────┘</code></pre>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Column</th><th>Meaning</th><th>Who writes it</th></tr></thead>
+            <tbody>
+              <tr><td><code>user</code></td><td>The student's real name (primary key).</td><td>Set once by <code>init.sql</code>.</td></tr>
+              <tr><td><code>points</code></td><td>The balance.</td><td>Only the 30-second tick (<code>+10</code>).</td></tr>
+              <tr><td><code>in_library</code></td><td>Turnstile: 1 inside, 0 outside.</td><td>Only <code>ENTER</code>/<code>EXIT</code>.</td></tr>
+              <tr><td><code>entered_at</code></td><td>When they last entered.</td><td>Only <code>ENTER</code>.</td></tr>
+              <tr><td><code>left_at</code></td><td>When they last left.</td><td>Only <code>EXIT</code>.</td></tr>
+              <tr><td><code>datetime_stamp</code></td><td>Last time the row changed — including the 30-second tick.</td><td>MySQL itself (<code>ON UPDATE</code>).</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout note">
+          <div>
+            <span class="callout-title">Why not just use <code>datetime_stamp</code>?</span>
+            It changes on <em>every</em> update, so the 30-second tick overwrites it constantly and it
+            can never tell you when someone walked in. <code>entered_at</code> and
+            <code>left_at</code> move only when the student actually enters or exits, which is what
+            the dashboard shows as <em>time in</em> and <em>time out</em>.
+          </div>
+        </div>
+
+        <div class="callout tip">
+          <div>
+            <span class="callout-title">The one rule</span>
+            Every 30 seconds each server runs:
+            <code>UPDATE user_scores SET points = points + 10 WHERE user = ? AND in_library = 1</code>.
+            Inside earns, outside does not, and <code>EXIT</code> only clears the flag — it never
+            deletes points.
+          </div>
+        </div>
+
+        <h2 id="the-protocol">The protocol</h2>
+        <p>Both servers speak the same language: one text command per line, a text reply.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Command</th><th>Changes state?</th><th>Owner-only?</th><th>Reply</th></tr></thead>
+            <tbody>
+              <tr><td><code>ENTER &lt;user&gt;</code></td><td>yes — sets <code>in_library = 1</code></td><td>yes</td><td><code>OK|&lt;user&gt; entered the library</code></td></tr>
+              <tr><td><code>EXIT &lt;user&gt;</code></td><td>yes — sets <code>in_library = 0</code></td><td>yes</td><td><code>OK|&lt;user&gt; left the library</code></td></tr>
+              <tr><td><code>GET &lt;user&gt;</code></td><td>no — read only</td><td>no</td><td><code>&lt;user&gt;|&lt;points&gt;|&lt;time&gt;|&lt;medal&gt;|&lt;IN|OUT&gt;</code></td></tr>
+              <tr><td><code>RANK</code></td><td>no — read only</td><td>no</td><td>Numbered leaderboard</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Errors use the same shape: <code>ERROR|not my student</code> or
+          <code>ERROR|no reply from server</code>. Everything is split on the first <code>|</code>,
+          so the client can print it nicely.
+        </p>
+
+        <h2 id="the-30-second-tick">The 30-second tick</h2>
+        <p>
+          Each server runs a <strong>second worker</strong> (a thread) that wakes every 30 seconds
+          and adds points to its own students who are inside. The main worker stays free to answer
+          clients.
+        </p>
+
+        <pre><code>main worker:   recvfrom ──► handle ──► sendto ──► recvfrom ──► ...
+                    (always ready to answer)
+
+tick worker:   sleep 30 ──► +10 to inside rows ──► sleep 30 ──► ...</code></pre>
+
+        <p>
+          Without the thread, the server would sleep for 30 seconds inside the loop and could not
+          answer anyone during that time. The thread is why points grow even when nobody is typing.
+        </p>
+
+        <h2 id="owners-and-permissions">Owners and permissions</h2>
+        <p>Each server owns two students and refuses to change the other server's:</p>
+        <ul>
+          <li><strong>Python server</strong> may <code>ENTER</code>/<code>EXIT</code> only <code>adila</code> and <code>faiq</code>.</li>
+          <li><strong>C server</strong> may <code>ENTER</code>/<code>EXIT</code> only <code>adam</code> and <code>syafi</code>.</li>
+          <li>Anyone may <code>GET</code> and <code>RANK</code> — reading the shared leaderboard is allowed.</li>
+        </ul>
+        <p>
+          This stops two servers from fighting over the same row. Try the wrong pair and the
+          server answers <code>ERROR|not my student</code>.
+        </p>
+
+        <h2 id="timestamps-and-time-zone">Timestamps and time zone</h2>
+        <p>
+          MySQL runs in <strong>UTC</strong>. Malaysia is <strong>UTC+8</strong>, so timestamps are
+          8 hours behind local time. The Python server formats with a space, the C server with a
+          <code>T</code>. Same value, different separator.
+        </p>
+
+        <h2 id="one-request-step-by-step">One request, step by step</h2>
+        <p>Here is the whole path when you press <code>3</code> (Check my points) in the Python client:</p>
+        <ol class="steps">
+          <li><h3>The menu calls <code>show_points()</code></h3><p>It knows the student is <code>adila</code>.</p></li>
+          <li><h3><code>show_points()</code> calls <code>ask("GET adila")</code></h3><p>A UDP socket is created.</p></li>
+          <li><h3>The client sends one datagram to <code>server-py:5002</code></h3><p>No connection is opened — it is just a packet.</p></li>
+          <li><h3>The server's <code>recvfrom()</code> receives it</h3><p>It also learns the sender's address.</p></li>
+          <li><h3><code>handle()</code> sees <code>GET</code></h3><p>It calls <code>get_ranking()</code>, which reads and sorts all rows from MySQL.</p></li>
+          <li><h3>It builds the reply</h3><p><code>adila|10|2026-12-05 10:30:00|Bronze|IN</code></p></li>
+          <li><h3><code>sendto()</code> sends it back</h3><p>Back to the address from step 4.</p></li>
+          <li><h3>The client's <code>recvfrom()</code> returns it</h3><p><code>show_points()</code> splits the five fields and prints them.</p></li>
+        </ol>
+        <p>
+          The C client does the same thing, but step 3 becomes "open a TCP connection, send, read,
+          close." See the <a href="c.html">C side</a> for that sequence.
+        </p>
+      </article>
+    </main>
+
+    <aside class="toc" aria-label="On this page"></aside>
+  </div>
+</div>
+</body>
+</html>

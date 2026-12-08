@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installation · Library Rewards Documentation</title>
+<meta name="description" content="Step-by-step guide to run Library Rewards on an Ubuntu Server virtual machine (VMware or VirtualBox) or on Windows with WSL 2.">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐳</text></svg>">
+<script src="assets/nav.js"></script>
+<script src="assets/app.js" defer></script>
+</head>
+<body data-page="install">
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<header class="topbar"></header>
+
+<div class="shell">
+  <aside class="sidebar" aria-label="Documentation navigation"></aside>
+
+  <div class="main">
+    <main class="content" id="main-content">
+      <article>
+        <span class="eyebrow">Getting started</span>
+        <h1>Installation</h1>
+        <p class="lede">
+          There are two ways to run this project: on an <strong>Ubuntu Server virtual machine</strong>
+          (VMware or VirtualBox), or on <strong>Windows via WSL 2</strong> with Docker Desktop. Both
+          end at exactly the same place — four containers running and a client menu on screen.
+          Pick your path once, then follow the numbered steps that both paths share.
+        </p>
+
+        <h2 id="choose-your-platform">Choose your platform</h2>
+        <p>
+          Everything in this project runs in Docker, so the host system only has to be able to run
+          Docker. The difference is how you install and reach it.
+        </p>
+
+        <div class="cards">
+          <a class="card" href="#path-a-ubuntu-server-in-a-virtual-machine">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+            <h3>Path A — Ubuntu Server VM</h3>
+            <p>VMware Workstation/Player or VirtualBox on any host. This is the setup the assignment expects.</p>
+          </a>
+          <a class="card" href="#path-b-windows-with-wsl">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18M5 17V9h4v8M11 17V5h4v12M17 17v-6h3v6"/></svg></div>
+            <h3>Path B — Windows + WSL</h3>
+            <p>Ubuntu on WSL 2 with Docker Desktop. Real Linux shell, no virtual machine to maintain.</p>
+          </a>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th></th><th>Path A — Ubuntu Server VM</th><th>Path B — Windows + WSL</th></tr></thead>
+            <tbody>
+              <tr><td>What you install</td><td>A hypervisor, then Ubuntu Server, then Docker Engine</td><td>WSL 2 (Ubuntu), then Docker Desktop</td></tr>
+              <tr><td>Terminal</td><td>VM console, or an SSH session from Windows</td><td>Windows Terminal → Ubuntu tab (a real bash shell)</td></tr>
+              <tr><td>Commands</td><td><code>./lr adam</code></td><td><code>./lr adam</code> — identical</td></tr>
+              <tr><td>Extra tools (<code>nc</code>, <code>tcpdump</code>)</td><td>Installed with <code>apt</code></td><td>Installed with <code>apt</code> inside Ubuntu</td></tr>
+              <tr><td>Best for</td><td>Presenting on a clean machine, packet captures</td><td>Day-to-day development on your own laptop</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout tip">
+          <div>
+            <span class="callout-title">Both paths end up in the same shell</span>
+            WSL is a real Ubuntu, not a translation layer. So every command in Steps 1–9 is identical
+            on both paths, and the <code>lr</code> helper works the same way. That is the whole point
+            of choosing WSL over PowerShell.
+          </div>
+        </div>
+
+        <h2 id="before-you-begin">Before you begin</h2>
+        <p>Whichever path you choose, you need:</p>
+        <ul>
+          <li><strong>2 CPUs, 4 GB RAM and about 25 GB of free disk</strong> for the project itself. On Windows, Docker Desktop wants the same on top of Windows.</li>
+          <li>Internet access, because the first build downloads images from Docker Hub.</li>
+          <li><strong>Virtualization enabled in the BIOS/UEFI</strong> of the physical computer. Check it now — it is the single most common reason a VM or WSL 2 refuses to start.</li>
+          <li>About 15 minutes for the first <code>docker compose up --build</code>.</li>
+        </ul>
+
+        <div class="callout note">
+          <div>
+            <span class="callout-title">Check virtualization in one place (Windows host)</span>
+            Open Task Manager → <strong>Performance</strong> → <strong>CPU</strong> and look at
+            <em>Virtualization</em>. It must say <strong>Enabled</strong>. If it says Disabled, reboot
+            into the BIOS/UEFI and turn on <em>Intel VT-x</em> or <em>AMD-V</em> (sometimes called
+            SVM). VirtualBox, VMware and WSL 2 all depend on it.
+          </div>
+        </div>
+
+        <h2 id="path-a-ubuntu-server-in-a-virtual-machine">Path A — Ubuntu Server in a virtual machine</h2>
+        <p>
+          Ubuntu Server has no desktop, so everything from here on is typed in a terminal. That is
+          fine — the project is a terminal program. Do these three parts in order: create the VM,
+          install Ubuntu, then install Docker.
+        </p>
+
+        <h3 id="a1-create-the-virtual-machine">A1. Create the virtual machine</h3>
+        <p>Download the <strong>Ubuntu Server LTS ISO</strong> (22.04 or 24.04) from ubuntu.com. While it downloads, create the VM.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Setting</th><th>Value</th><th>Why</th></tr></thead>
+            <tbody>
+              <tr><td>Operating system</td><td>Linux · Ubuntu (64-bit)</td><td>Matches the ISO you download.</td></tr>
+              <tr><td>Memory</td><td>4096 MB</td><td>MySQL plus two servers. 2 GB works but is slow.</td></tr>
+              <tr><td>Processors</td><td>2</td><td>The C build and MySQL are happier with two.</td></tr>
+              <tr><td>Disk</td><td>25 GB, dynamically allocated</td><td>Docker images take a few GB.</td></tr>
+              <tr><td>Network</td><td>NAT (default) or Bridged</td><td>See the networking table below.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p><strong>VirtualBox:</strong> <span class="kbd">New</span> → type <em>Linux</em>, version <em>Ubuntu (64-bit)</em> → set memory 4096 MB → create a 25 GB disk → <span class="kbd">Settings</span> → <span class="kbd">System</span> → <span class="kbd">Processor</span> = 2 → <span class="kbd">Storage</span> → attach the ISO to the optical drive → <span class="kbd">Start</span>.</p>
+        <p><strong>VMware Workstation Player/Pro:</strong> <span class="kbd">Create a New Virtual Machine</span> → <em>Installer disc image file</em> → pick the ISO → name it <code>library-rewards</code> → disk 25 GB → <span class="kbd">Customize Hardware</span> → 4 GB memory, 2 processors → <span class="kbd">Finish</span>.</p>
+
+        <p>Networking, and how you will reach the VM from your Windows host:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Hypervisor and mode</th><th>Can the host connect to the guest?</th><th>What to do</th></tr></thead>
+            <tbody>
+              <tr><td>VirtualBox · <strong>NAT</strong></td><td>Only through a forwarded port</td><td>Adapter 1 → Advanced → Port Forwarding → add rule: host <code>2222</code> → guest <code>22</code>. Then <code>ssh -p 2222 you@127.0.0.1</code>.</td></tr>
+              <tr><td>VirtualBox · <strong>Bridged</strong></td><td>Yes, directly</td><td>Attach Adapter 1 to your Wi-Fi or Ethernet adapter. The VM gets an address on your network; <code>ssh you@&lt;guest-ip&gt;</code>.</td></tr>
+              <tr><td>VMware · <strong>NAT</strong></td><td>Yes, directly</td><td>The host can reach the guest's <code>192.168.x.x</code> address. Simplest option in VMware.</td></tr>
+              <tr><td>VMware · <strong>Bridged</strong></td><td>Yes, directly</td><td>Same as NAT for our purpose; use it if your network allows it.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout tip">
+          <div>
+            <span class="callout-title">You do not need port forwarding for 5001/5002</span>
+            Every <code>nc</code> and <code>tcpdump</code> test in these docs runs <em>inside</em> the
+            Ubuntu VM against <code>localhost</code>. Only SSH has to reach the guest. Do not waste
+            time forwarding the game ports.
+          </div>
+        </div>
+
+        <h3 id="a2-install-ubuntu-server">A2. Install Ubuntu Server</h3>
+        <p>Boot the VM and answer the installer. The defaults are fine except for these screens:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Installer screen</th><th>Choose</th></tr></thead>
+            <tbody>
+              <tr><td>Storage</td><td><em>Use an entire disk</em>. It is a throwaway VM — nothing on it needs saving.</td></tr>
+              <tr><td>Profile</td><td>Your name, a server name (<code>library</code> is fine), a username and a password. Remember the username; you will type it in every <code>ssh</code> command.</td></tr>
+              <tr><td>SSH Setup</td><td><strong>Tick "Install OpenSSH server".</strong> Without it you must work in the VM console window, which is cramped and loses focus.</td></tr>
+              <tr><td>Featured Server Snaps</td><td>Select nothing. Docker is installed from Docker's own repository in A3.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>When the installer offers <em>Reboot Now</em>, do it, then detach the ISO so the VM boots from its disk instead of the installer again.</p>
+
+        <h3 id="a3-connect-to-the-vm">A3. Connect to the VM</h3>
+        <p>Log in on the VM console first, then find its address so you can move to a proper terminal:</p>
+        <pre><code>ip a</code></pre>
+        <p>Look for the address on the main interface (often <code>192.168.…</code> or <code>10.0.2.15</code> in VirtualBox NAT).</p>
+
+        <p>From Windows, open <strong>PowerShell</strong> and use the OpenSSH client that ships with Windows 10/11:</p>
+        <pre><code>ssh youruser@192.168.1.50</code></pre>
+        <p>With VirtualBox NAT port forwarding from the table above, it is instead:</p>
+        <pre><code>ssh -p 2222 youruser@127.0.0.1</code></pre>
+        <p>PuTTY works too — same address, port 22 (or 2222). Nothing appears while you type your password; that is normal.</p>
+
+        <div class="callout warning">
+          <div>
+            <span class="callout-title">Use tmux before the big build</span>
+            If an SSH session drops mid-build, the build dies with it and you start over. Install
+            tmux once and run long commands inside it:
+            <pre style="margin:10px 0 0"><code>sudo apt install -y tmux
+tmux</code></pre>
+            <p style="margin:10px 0 0">If the connection drops, reconnect and run <code>tmux attach</code> to pick up exactly where you left off.</p>
+          </div>
+        </div>
+
+        <h3 id="a4-install-docker-on-ubuntu">A4. Install Docker on Ubuntu</h3>
+        <p>Check whether Docker is already there:</p>
+        <pre><code>docker --version</code></pre>
+        <p>If that prints a version, skip to <a href="#step-1-check-your-machine">Step 1</a>. Otherwise run these blocks <strong>one at a time</strong>.</p>
+
+        <p><strong>Prepare the package list</strong></p>
+        <pre><code>sudo apt update
+sudo apt install -y ca-certificates curl</code></pre>
+
+        <p><strong>Add Docker's signing key</strong></p>
+        <pre><code>sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc</code></pre>
+
+        <p><strong>Add Docker's repository</strong> — this is one command split over lines with <code>\</code>, so paste it as one piece:</p>
+        <pre><code>printf 'Types: deb\nURIs: https://download.docker.com/linux/ubuntu\nSuites: %s\nComponents: stable\nArchitectures: %s\nSigned-By: /etc/apt/keyrings/docker.asc\n' \
+  "$(. /etc/os-release &amp;&amp; echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")" \
+  "$(dpkg --print-architecture)" | sudo tee /etc/apt/sources.list.d/docker.sources</code></pre>
+
+        <p><strong>Install Docker and let your user run it</strong></p>
+        <pre><code>sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo usermod -aG docker $USER</code></pre>
+        <p>
+          The last command adds you to the <code>docker</code> group, which only takes effect in a
+          <strong>new login</strong>. Close the VM console or SSH session and reconnect (or run
+          <code>newgrp docker</code>).
+        </p>
+
+        <p><strong>Verify</strong></p>
+        <pre><code>docker run --rm hello-world</code></pre>
+        <p><strong>You should see</strong> a message ending in <code>Hello from Docker!</code> — then continue at <a href="#step-1-check-your-machine">Step 1</a>.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>If you see</th><th>Do this</th></tr></thead>
+            <tbody>
+              <tr><td><code>Could not get lock /var/lib/dpkg/lock-frontend</code></td><td>Another install is running. Wait a few minutes. Never delete the lock file.</td></tr>
+              <tr><td><code>permission denied</code> when running Docker</td><td><code>sudo usermod -aG docker $USER</code>, then log out and back in (or <code>newgrp docker</code>).</td></tr>
+              <tr><td><code>docker: command not found</code></td><td>The install failed or the shell is stale. Reconnect and run <code>docker --version</code>.</td></tr>
+              <tr><td><code>Unsupported architecture</code></td><td>You installed a non-64-bit Ubuntu. Recreate the VM as 64-bit.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="path-b-windows-with-wsl">Path B — Windows with WSL</h2>
+        <p>
+          WSL 2 runs a genuine Ubuntu inside Windows, and Docker Desktop can plug into it. The
+          result: you type Linux commands in a real bash shell, while the files still sit on your
+          Windows drive where your editor can reach them. This is the recommended path if you develop
+          on your own laptop.
+        </p>
+
+        <h3 id="b1-install-wsl-2">B1. Install WSL 2 and Ubuntu</h3>
+        <p>Open <strong>PowerShell as Administrator</strong> and run:</p>
+        <pre><code>wsl --install -d Ubuntu</code></pre>
+        <p>Reboot when it asks. On first start, Ubuntu asks for a Linux username and password — they are separate from your Windows account, and you will retype that password for <code>sudo</code>. Then confirm the version:</p>
+        <pre><code>wsl --set-default-version 2
+wsl --status
+wsl -l -v</code></pre>
+        <p><strong>You should see</strong> <code>Default Version: 2</code> and an <code>Ubuntu</code> entry at version 2.</p>
+
+        <div class="callout warning">
+          <div>
+            <span class="callout-title">Check which distro is the default</span>
+            Docker Desktop creates its own internal distro called <code>docker-desktop</code>. If that
+            one is marked default, typing <code>wsl</code> drops you somewhere that refuses docker
+            commands with <em>"This is not supported"</em>. Make Ubuntu the default:
+            <pre style="margin:10px 0 0"><code>wsl --set-default Ubuntu</code></pre>
+          </div>
+        </div>
+
+        <h3 id="b2-install-docker-desktop">B2. Install Docker Desktop and switch on WSL integration</h3>
+        <ol>
+          <li>Download <strong>Docker Desktop for Windows</strong> from docker.com and run the installer. Accept the WSL 2 backend option.</li>
+          <li>Start Docker Desktop and wait until the whale icon in the tray stops animating. It says <em>Engine running</em> when it is ready.</li>
+          <li>If Windows Firewall asks, allow it on <strong>private networks</strong>.</li>
+          <li>
+            <strong>This is the step people skip:</strong> go to
+            <em>Settings → Resources → WSL Integration</em>, switch on <strong>Ubuntu</strong>, then
+            click <strong>Apply &amp; Restart</strong>. Without it the docker command inside Ubuntu
+            will not find the engine.
+          </li>
+        </ol>
+        <p>Now verify <em>from inside Ubuntu</em>, not PowerShell:</p>
+        <pre><code>wsl -d Ubuntu -e docker run --rm hello-world</code></pre>
+        <p><strong>You should see</strong> <code>Hello from Docker!</code>. If instead you get <em>"could not be found in this WSL 2 distro"</em>, redo the WSL Integration toggle above.</p>
+
+        <div class="callout note">
+          <div>
+            <span class="callout-title">Docker Desktop and VirtualBox on the same laptop</span>
+            Both want hardware virtualization. Docker Desktop uses Hyper-V/WSL 2, which older
+            VirtualBox and VMware versions cannot share. VirtualBox 6.1+ and VMware Workstation
+            15.5.5+ work alongside Hyper-V. If your Ubuntu Server VM refuses to start while Docker
+            Desktop is running, stop Docker Desktop first.
+          </div>
+        </div>
+
+        <h3 id="b3-pick-a-folder">B3. Pick a folder and open the Ubuntu shell</h3>
+        <p>Clone into a normal local path such as <code>C:\Users\you\Documents\library-rewards</code>. Inside WSL that same folder appears as <code>/mnt/c/Users/you/Documents/library-rewards</code>.</p>
+        <div class="callout warning">
+          <div>
+            <span class="callout-title">Avoid OneDrive and other synced folders</span>
+            The project bind-mounts <code>db/init.sql</code> into the database container. OneDrive,
+            Dropbox and network drives sometimes lock files while Docker reads them, which shows up
+            as random "file not found" or "device or resource busy" errors. A plain local folder
+            avoids all of it.
+          </div>
+        </div>
+        <p>
+          From now on use the <strong>Ubuntu tab in Windows Terminal</strong> (or run
+          <code>wsl -d Ubuntu</code> from PowerShell). Everything below is a Linux command:
+          <code>./lr</code>, <code>grep</code>, <code>nc</code> and <code>tcpdump</code> all behave
+          exactly as they do on the Ubuntu Server VM.
+        </p>
+        <pre><code># from the Ubuntu shell
+cd "/mnt/c/Users/you/Documents/library-rewards"
+ls</code></pre>
+
+        <div class="callout tip">
+          <div>
+            <span class="callout-title">Working on <code>/mnt/c</code> is fine</span>
+            Files under <code>/mnt/c</code> go through a Windows filesystem bridge, so disk access is
+            slower than a native Linux path. For this project the difference is small — stay on
+            <code>/mnt/c</code> so your Windows editor and GitHub Desktop can see the files. If a
+            build ever feels sluggish, clone into <code>~/library-rewards</code> inside WSL instead.
+          </div>
+        </div>
+
+        <h2 id="step-1-check-your-machine">Step 1 — Check your machine</h2>
+        <p>Confirm you are on Ubuntu, Docker answers, and the network reaches GitHub.</p>
+        <pre><code>lsb_release -a
+docker --version
+docker compose version
+ping -c1 github.com</code></pre>
+        <p>
+          <strong>You should see</strong> an Ubuntu version, a Docker version, a Compose version
+          starting with <code>v2.</code>, and a reply from GitHub.
+        </p>
+        <p class="small muted">This is identical on both paths — WSL is a real Ubuntu, so <code>lsb_release</code> works there too.</p>
+
+        <h2 id="step-2-install-docker">Step 2 — Install Docker</h2>
+        <p>Already done if you finished <a href="#a4-install-docker-on-ubuntu">A4</a> or <a href="#b2-install-docker-desktop">B2</a>. This step only exists so you can confirm it:</p>
+        <pre><code>docker run --rm hello-world</code></pre>
+        <p><strong>You should see</strong> <code>Hello from Docker!</code>. If not, go back to the matching part of your path.</p>
+
+        <h2 id="step-3-get-the-code">Step 3 — Get the code</h2>
+        <p>Clone the project repository. It is its own repository, so there is no parent folder to step into:</p>
+        <pre><code>git clone https://github.com/mccnstxr/library-rewards.git
+cd library-rewards
+ls</code></pre>
+        <p>
+          <strong>You should see</strong> these names:
+          <code>client-c</code> <code>client-py</code> <code>db</code>
+          <code>docker-compose.yml</code> <code>server-c</code> <code>server-py</code>
+        </p>
+
+        <div class="callout note">
+          <div>
+            <span class="callout-title">Git is already in Ubuntu</span>
+            Ubuntu and WSL both ship <code>git</code>. Check with <code>git --version</code>; if it is
+            missing, <code>sudo apt install -y git</code>. On the WSL path, clone from the Ubuntu shell
+            so the files land where Linux expects them.
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>If you see</th><th>Do this</th></tr></thead>
+            <tbody>
+              <tr><td>GitHub asks for a password</td><td>Use your GitHub username and a Personal Access Token (GitHub → Settings → Developer settings → Personal access tokens). Nothing appears while you paste.</td></tr>
+              <tr><td><code>destination path already exists</code></td><td>You already cloned it. Run <code>cd library-rewards</code> and continue.</td></tr>
+              <tr><td><code>git: command not found</code> / <code>not recognized</code></td><td>Git is not installed or the terminal is stale. Install Git, open a new window.</td></tr>
+              <tr><td><code>filename too long</code> (Windows)</td><td>Clone into a shorter path such as <code>C:\dev\library-rewards</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="step-4-create-your-env-file">Step 4 — The <code>.env</code> file (optional)</h2>
+        <p>
+          <code>docker-compose.yml</code> already contains working defaults, so <strong>you do not
+          have to create anything</strong>. The stack starts with these values out of the box:
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Variable</th><th>Default</th></tr></thead>
+            <tbody>
+              <tr><td><code>MYSQL_ROOT_PASSWORD</code></td><td><code>wiwiwi</code></td></tr>
+              <tr><td><code>MYSQL_DATABASE</code></td><td><code>library</code></td></tr>
+              <tr><td><code>MYSQL_USER</code></td><td><code>libuser</code></td></tr>
+              <tr><td><code>MYSQL_PASSWORD</code></td><td><code>wiwiwi</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Only create and edit <code>.env</code> if you want different values, for example to use a real password on a shared machine:</p>
+
+        <pre><code>cp .env.example .env
+ls -a</code></pre>
+
+        <p>
+          <strong>You should see</strong> <code>.env</code> in the listing (files starting with a dot
+          are hidden, which is why we use <code>ls -a</code>). Open it with <code>nano .env</code> and
+          change the values, or use <code>notepad .env</code> from the WSL path if you prefer a Windows
+          window. See <a href="configure.html">Configuration</a> for what each one does.
+        </p>
+
+        <div class="callout danger">
+          <div>
+            <span class="callout-title">Never commit .env</span>
+            It contains passwords and is already listed in <code>.gitignore</code>. If you create or
+            change it, do not push it to GitHub.
+          </div>
+        </div>
+
+        <h2 id="step-5-build-and-start">Step 5 — Build and start</h2>
+        <p>Run from the <code>library-rewards</code> folder:</p>
+        <pre><code>docker compose up --build -d
+docker compose build client-c client-py</code></pre>
+        <p>
+          The first command downloads MySQL and builds the two servers. The second builds the two
+          client programs — it is separate because the clients are marked with the
+          <code>client</code> profile, so <code>up</code> deliberately leaves them out.
+        </p>
+        <p><strong>You should see</strong> Docker printing <code>Started</code> or <code>Running</code> for <code>db</code>, <code>server-py</code> and <code>server-c</code>, then the normal shell prompt.</p>
+
+        <div class="callout warning">
+          <div>
+            <span class="callout-title">The first build takes 5 to 10 minutes</span>
+            Wait until the prompt comes back before typing anything else. On Ubuntu over SSH, run it
+            inside <code>tmux</code> so a dropped connection cannot kill it.
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>If you see</th><th>Do this</th></tr></thead>
+            <tbody>
+              <tr><td><code>Cannot connect to the Docker daemon</code></td><td>Ubuntu Server: <code>sudo systemctl start docker</code>. WSL: Docker Desktop is not running or WSL integration is off — start Docker Desktop and check Settings → Resources → WSL Integration.</td></tr>
+              <tr><td><code>port is already allocated</code></td><td>Another copy is running. Go to the other folder and run <code>docker compose down</code>.</td></tr>
+              <tr><td><code>no configuration file provided</code></td><td>You are not in the project folder. <code>pwd</code> must end in <code>library-rewards</code>.</td></tr>
+              <tr><td><code>failed to solve ... network timeout</code></td><td>The connection to Docker Hub dropped. Run the build again; Docker reuses what it already downloaded.</td></tr>
+              <tr><td><code>permission denied ... docker.sock</code></td><td>Ubuntu only: your user is not in the <code>docker</code> group yet. See A4.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="step-6-check-that-everything-is-ready">Step 6 — Check that everything is ready</h2>
+        <p>Wait about one minute after Step 5, then run:</p>
+        <pre><code>docker compose ps
+docker compose logs server-py server-c | grep listening</code></pre>
+        <p><strong>You should see</strong> four containers and two listening lines:</p>
+        <pre><code>library-db          — Up (healthy)
+library-server-py   — Up
+library-server-c    — Up
+library-dashboard   — Up
+
+library-server-py | Python UDP server listening on 5002
+library-server-c  | C TCP server listening on 5001</code></pre>
+        <p>
+          The two client containers are <em>not</em> in the list. That is correct — they are started
+          only when you run them.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>If you see</th><th>Do this</th></tr></thead>
+            <tbody>
+              <tr><td><code>library-db</code> says <code>starting</code></td><td>MySQL is still initialising. Wait 30 seconds and run the two commands again.</td></tr>
+              <tr><td><code>library-db</code> says <code>unhealthy</code></td><td>Give it another minute. On a slow laptop the first initialisation can pass 2 minutes.</td></tr>
+              <tr><td>No listening lines after 2 minutes</td><td><code>docker compose logs --tail 20 server-py</code>. Repeating <code>DB not ready, retrying</code> means the database never became healthy — do the full reset below.</td></tr>
+              <tr><td>A container is <code>Exited</code></td><td><code>docker compose logs &lt;name&gt;</code> and read the last lines. Send them to the group leader if the cause is unclear.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout warning">
+          <div>
+            <span class="callout-title">Full reset (wipes the database)</span>
+            Only when a normal restart does not fix the problem. Points return to the seeded
+            starting values.
+            <pre style="margin:10px 0 0"><code>docker compose down -v
+docker compose up --build -d</code></pre>
+            Then wait one minute and repeat Step 6.
+          </div>
+        </div>
+
+        <h2 id="step-7-open-the-dashboard">Step 7 — Open the dashboard</h2>
+        <p>
+          The dashboard container is already running. Open <code>http://localhost:8080</code> in a
+          browser on the same machine:
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Where you are working</th><th>Open</th></tr></thead>
+            <tbody>
+              <tr><td>Ubuntu Server VM (console or SSH)</td><td>On the VM itself there is no browser. From Windows, use a forwarded port or a tunnel: <code>ssh -L 8080:localhost:8080 you@&lt;vm-ip&gt;</code>, then open <code>http://localhost:8080</code> on Windows.</td></tr>
+              <tr><td>Windows + WSL</td><td>Plain <code>http://localhost:8080</code> in Edge or Chrome. Docker Desktop forwards the port to Windows automatically.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          <strong>You should see</strong> the Library Monitor page with four students, all
+          <code>outside</code>, and starting points 20 / 10 / 0 / 0.
+        </p>
+        <p>
+          If it does not load, check <code>docker compose ps</code> shows <code>library-dashboard</code>
+          as <code>Up</code>, then read <a href="dashboard.html">Monitoring dashboard</a>.
+        </p>
+
+        <h2 id="step-8-test-the-servers-without-a-client">Step 8 — Test the servers without a client</h2>
+        <p>This proves each server answers on its own. <code>nc</code> is not in a minimal Ubuntu install, so add it once:</p>
+        <pre><code>sudo apt install -y netcat-openbsd</code></pre>
+        <p>Then send <code>RANK</code> to each server. Notice the flags: UDP needs <code>-u</code>, TCP does not.</p>
+        <pre><code>echo "RANK" | nc -u -w2 localhost 5002
+echo "RANK" | nc -w2 localhost 5001</code></pre>
+        <p class="small muted">Both paths use this — WSL is Ubuntu, so <code>apt</code> and <code>nc</code> work identically. No PowerShell workaround needed.</p>
+        <p><strong>You should see</strong> the same four-line ranking, from whichever server you asked. Everyone starts outside:</p>
+        <pre><code>1. syafi - 20 pts - Gold - outside
+2. faiq - 10 pts - Silver - outside
+3. adam - 0 pts - Bronze - outside
+4. adila - 0 pts - - - outside</code></pre>
+        <p>
+          If nothing comes back, that server is not ready — go back to Step 6. If you get
+          <code>Connection refused</code> on 5002 on Ubuntu, you forgot <code>-u</code> (you sent TCP
+          to a UDP port).
+        </p>
+
+        <h2 id="step-9-run-your-first-client">Step 9 — Run your first client</h2>
+        <p>
+          The project ships a helper called <code>lr</code> that starts the right client for a
+          student's name, so you do not have to remember the long command:
+        </p>
+        <pre><code>./lr adila        # Python client (UDP)
+
+./lr adam         # C client (TCP)</code></pre>
+        <p class="small muted">
+          <code>./lr</code> on its own lists every command and student. The long form still works:
+          <code>docker compose run --rm -e STUDENT=adila client-py</code>. If <code>./lr</code> says
+          <em>Permission denied</em>, run <code>chmod +x lr</code> once.
+        </p>
+        <p>A menu appears. Type a number and press Enter:</p>
+        <pre><code>=== Library Rewards: adila ===
+1. Enter library (start earning points)
+2. Exit library (stop earning, points are kept)
+3. Check my points
+4. Show ranking
+5. Quit this program
+Choose 1-5:</code></pre>
+        <p>
+          Choose <code>3</code> to check points, then <code>1</code> to enter, wait about 40 seconds,
+          and choose <code>3</code> again — you should see roughly 10 more points and
+          <code>INSIDE</code>. For the full walkthrough, see <a href="usage.html">Using the system</a>.
+        </p>
+
+        <div class="callout tip">
+          <div>
+            <span class="callout-title">The C client works the same way</span>
+            <code>./lr adam</code> — same menu, same steps, but over TCP.
+            If a menu ignores your typing, add <code>-it</code>:
+            <code>docker compose run --rm -it client-py</code>.
+          </div>
+        </div>
+
+        <div class="callout note">
+          <div>
+            <span class="callout-title">A good place to stop reading</span>
+            The stack is running and you have driven a client. Next: watch it happen from the server
+            side in <a href="dashboard.html">Monitoring dashboard</a>, or read
+            <a href="usage.html">Using the system</a> for the full walkthrough.
+          </div>
+        </div>
+
+        <h2 id="if-something-goes-wrong">If something goes wrong</h2>
+        <p>Start with the three universal checks:</p>
+        <ol>
+          <li><strong>Are you in the right folder?</strong> <code>pwd</code> should end in <code>library-rewards</code>.</li>
+          <li><strong>Is the database healthy?</strong> <code>docker compose ps</code>.</li>
+          <li><strong>What does the server say?</strong> <code>docker compose logs --tail 30 server-py</code> (or <code>server-c</code>).</li>
+        </ol>
+        <p>The full list of symptoms and fixes is on the <a href="troubleshooting.html">Troubleshooting</a> page.</p>
+      </article>
+    </main>
+
+    <aside class="toc" aria-label="On this page"></aside>
+  </div>
+</div>
+</body>
+</html>

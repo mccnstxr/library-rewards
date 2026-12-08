@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python side (UDP) · Library Rewards Documentation</title>
+<meta name="description" content="server.py and client.py explained function by function, the UDP loop, the 30-second points thread and the retry loop.">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐳</text></svg>">
+<script src="assets/nav.js"></script>
+<script src="assets/app.js" defer></script>
+</head>
+<body data-page="python">
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<header class="topbar"></header>
+
+<div class="shell">
+  <aside class="sidebar" aria-label="Documentation navigation"></aside>
+
+  <div class="main">
+    <main class="content" id="main-content">
+      <article>
+        <span class="eyebrow">How it works</span>
+        <h1>Python side (UDP)</h1>
+        <p class="lede">
+          Two small files: <code>server-py/server.py</code> and <code>client-py/client.py</code>.
+          The idea is simple: the client asks, the server changes or reads MySQL, the server
+          answers. UDP means there is no connection — just packets going back and forth, so the
+          client has to look after reliability itself.
+        </p>
+
+        <div class="callout note">
+          <div>
+            <span class="callout-title">This is Faiq's part</span>
+            If you are Faiq, this is the section to learn cold. If you are Adam, read it once so you
+            can say in one sentence what your partner's part does.
+          </div>
+        </div>
+
+        <h2 id="what-the-python-side-does">What the Python side does</h2>
+        <p>
+          The Python server listens on <strong>UDP port 5002</strong>. It answers four commands and
+          runs a background thread that adds <code>+10</code> every 30 seconds to its two students
+          while they are inside. The Python client is the menu you type into.
+        </p>
+        <p class="small muted">
+          Remember: a menu is not automatically "inside the library". The user must choose 1
+          (<code>ENTER</code>). The client program can be closed while the student is still
+          inside — that is why leaving is an explicit choice.
+        </p>
+
+        <h2 id="the-files">The files</h2>
+        <div class="filetree">
+<span class="dir">library-rewards/</span>
+├── <span class="dir">server-py/</span>
+│   ├── <span class="dir">server.py</span>     <span class="note">← the UDP server</span>
+│   └── Dockerfile     <span class="note">Python 3.12, mysql-connector-python</span>
+└── <span class="dir">client-py/</span>
+    ├── <span class="dir">client.py</span>     <span class="note">← the menu</span>
+    └── Dockerfile     <span class="note">Python 3.12, no database library</span>
+        </div>
+
+        <h2 id="server-py-function-by-function">server.py, function by function</h2>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Part of the code</th><th>What it does in plain words</th></tr></thead>
+            <tbody>
+              <tr>
+                <td>Settings at the top</td>
+                <td>Reads the database settings, the server's student list (<code>MY_USERS</code>) and
+                <code>PORT</code> from environment variables. Docker Compose sets them. Also fixes
+                <code>INTERVAL = 30</code> and the medal names.</td>
+              </tr>
+              <tr>
+                <td><code>connect()</code></td>
+                <td>Connects to MySQL. If MySQL is not ready, it prints a message, waits 3 seconds and
+                tries again, forever. This is why the server never crashes just because the database
+                is slow.</td>
+              </tr>
+              <tr>
+                <td><code>update_points()</code></td>
+                <td>The background thread. Every 30 seconds it adds <code>+10</code> points to each of
+                this server's students, but only where <code>in_library = 1</code>. It logs how many
+                were inside.</td>
+              </tr>
+              <tr>
+                <td><code>get_ranking()</code></td>
+                <td>Reads every student from MySQL, ordered by points (highest first) and then by name
+                (A–Z for ties). The server reads the database <em>before</em> it builds the reply.</td>
+              </tr>
+              <tr>
+                <td><code>set_status()</code></td>
+                <td>Handles <code>ENTER</code> and <code>EXIT</code>. First checks the student belongs
+                to this server, then changes <code>in_library</code> and stamps
+                <code>entered_at</code> or <code>left_at</code>. It never changes points.</td>
+              </tr>
+              <tr>
+                <td><code>handle()</code></td>
+                <td>The traffic officer. Reads the command and decides which function to call and what
+                text to reply: <code>ENTER</code>, <code>EXIT</code>, <code>GET</code> or
+                <code>RANK</code>.</td>
+              </tr>
+              <tr>
+                <td>Bottom of the file</td>
+                <td>Waits for the database, starts the thread, makes a UDP socket, binds port 5002,
+                then loops forever: <code>recvfrom → handle → sendto</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="client-py-function-by-function">client.py, function by function</h2>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><code>ask(msg)</code></td>
+                <td>Makes a UDP socket, sets a 3-second timeout, sends the message, waits for a reply.
+                If no reply, it retries up to three times. Then it closes the socket.</td>
+              </tr>
+              <tr>
+                <td><code>say(reply)</code></td>
+                <td>Splits <code>OK|text</code> or <code>ERROR|text</code> at the first
+                <code>|</code> and prints it nicely, like <code>[OK] adila entered the
+                library</code>.</td>
+              </tr>
+              <tr>
+                <td><code>show_points()</code></td>
+                <td>Sends <code>GET &lt;user&gt;</code>, splits the five fields, and prints points,
+                medal, inside/outside and the timestamp.</td>
+              </tr>
+              <tr>
+                <td>Menu loop</td>
+                <td>Prints choices 1–5 and turns your choice into <code>ENTER</code>,
+                <code>EXIT</code>, <code>GET</code>, <code>RANK</code> or quit. This is the only user
+                interface.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="the-udp-loop-explained">The UDP loop explained</h2>
+        <p>This is the whole server loop, and it is the clearest explanation of UDP you will get:</p>
+        <pre><code>sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)   # UDP
+sock.bind(("0.0.0.0", PORT))
+print(f"Python UDP server listening on {PORT}", flush=True)
+while True:
+    data, addr = sock.recvfrom(1024)
+    sock.sendto(handle(data.decode()).encode(), addr)</code></pre>
+
+        <ul>
+          <li><code>SOCK_DGRAM</code> means UDP.</li>
+          <li>There is <strong>no</strong> <code>listen()</code> and <strong>no</strong> <code>accept()</code>, because there is no connection.</li>
+          <li><code>recvfrom()</code> gives you both the data <em>and</em> the sender's address.</li>
+          <li><code>sendto()</code> needs that address because there is no connection to remember.</li>
+        </ul>
+        <p>That is the whole difference from TCP in one sentence.</p>
+
+        <h2 id="the-30-second-thread">The 30-second thread</h2>
+        <p>The most important SQL in the Python side:</p>
+        <pre><code>for u in MY_USERS:
+    cur.execute("UPDATE user_scores SET points = points + 10 "
+                "WHERE user = %s AND in_library = 1", (u,))</code></pre>
+        <p>
+          The <code>WHERE</code> has two jobs: it picks the right student, <em>and</em> it blocks
+          anyone outside from earning. If you removed <code>AND in_library = 1</code>, everyone
+          would earn all the time, even outside. The <code>%s</code> is a placeholder; the database
+          driver puts the name in safely.
+        </p>
+
+        <p>The thread is started like this:</p>
+        <pre><code>threading.Thread(target=update_points, daemon=True).start()</code></pre>
+        <p>
+          The main program is about to sit in <code>recvfrom()</code>, waiting for packets. If the
+          same program also did <code>sleep(30)</code> in that loop, it would stop answering for 30
+          seconds. The thread is a <strong>second worker</strong> inside the same process: one worker
+          waits for messages, the other sleeps and awards points. <code>daemon=True</code> means the
+          thread is not allowed to keep the program alive; when the server stops, it stops too.
+        </p>
+
+        <h3 id="the-ownership-check">The ownership check</h3>
+        <pre><code>if user not in MY_USERS:
+    return "ERROR|not my student"</code></pre>
+        <p>
+          The Python server refuses to change <code>adam</code> or <code>syafi</code>,
+          because they belong to the C server. Removing this would let two servers fight over the
+          same row. Notice that <code>GET</code> and <code>RANK</code> are <em>not</em> blocked —
+          reading the shared leaderboard is allowed for everyone.
+        </p>
+
+        <h3 id="the-retry-loop">The retry loop</h3>
+        <p>This is the part they will ask about. It lives in <code>ask()</code>:</p>
+        <pre><code>s.settimeout(3)
+for attempt in range(retries):
+    try:
+        s.sendto(msg.encode(), (HOST, PORT))
+        data, _ = s.recvfrom(4096)
+        return data.decode()
+    except (socket.timeout, socket.gaierror):
+        print(f"No reply (UDP packet may be lost), retry {attempt+1}/{retries}")
+return "ERROR|no reply from server"</code></pre>
+        <p>
+          UDP does not promise that a packet arrives. Without the timeout, the client could wait
+          forever. With it, the worst case is about 9 seconds and then a clear error message. The
+          retry <em>is</em> the client's own reliability, because UDP does not provide any.
+        </p>
+
+        <h2 id="try-it-yourself">Try it yourself</h2>
+
+        <h3 id="exercise-1-the-wrong-student">Exercise 1 — The wrong student</h3>
+        <pre><code>echo "ENTER adam" | nc -u -w2 localhost 5002
+echo "GET adam"   | nc -u -w2 localhost 5002</code></pre>
+        <p>
+          You should see <code>ERROR|not my student</code>, then a normal
+          <code>adam|...|...|...|OUT</code> line. Why: <code>ENTER</code>/<code>EXIT</code>
+          change state, so only the owner may do them. <code>GET</code> only reads the shared table,
+          so it works from either server.
+        </p>
+
+        <h3 id="exercise-2-make-points-faster">Exercise 2 — Make points faster</h3>
+        <p>Open the server file, change <code>INTERVAL = 30</code> to <code>INTERVAL = 10</code>, save, then rebuild only the Python server and watch its log:</p>
+        <pre><code>nano server-py/server.py
+docker compose up --build -d server-py
+docker compose logs -f server-py</code></pre>
+        <p>Enter a student and you will see a tick every 10 seconds. Change it back to 30 and rebuild when you finish.</p>
+
+        <h3 id="exercise-3-stop-the-server">Exercise 3 — Stop the server</h3>
+        <pre><code>docker compose stop server-py</code></pre>
+        <p>
+          Run the Python client and choose 3. You should see the retry lines, then
+          <code>[ERROR] no reply from server</code>. Start it again with
+          <code>docker compose start server-py</code> and the same client works. This demonstrates
+          UDP timeouts and retries.
+        </p>
+
+        <h3 id="exercise-4-watch-the-thread-work">Exercise 4 — Watch the thread work</h3>
+        <p>
+          Open two shells (two SSH windows, two Windows Terminal tabs, or a tmux split). In one, run
+          <code>docker compose logs -f server-py</code>. In the other,
+          run a client, enter a student, and leave the client sitting at the menu. Every 30 seconds
+          the log shows <code>Updated +10 for 1 student(s) inside the library</code>, even though
+          nobody is typing. That is the thread, not the menu.
+        </p>
+
+        <h2 id="questions-you-should-be-able-to-answer">Questions you should be able to answer</h2>
+
+        <h3 id="q1-what-does-the-server-do-every-30-seconds">1. What does the Python server do every 30 seconds? Which function?</h3>
+        <p>
+          <code>update_points()</code> runs in a background thread. Every 30 seconds it opens a
+          database connection and adds <code>+10</code> points to each student in
+          <code>MY_USERS</code> where <code>in_library = 1</code>, then commits and closes the
+          connection.
+        </p>
+
+        <h3 id="q2-why-does-only-an-inside-student-earn">2. Why does only a student inside the library earn points?</h3>
+        <p>
+          Because the SQL update has <code>WHERE in_library = 1</code>. If the student is outside,
+          the row does not match, so the database does not change it.
+        </p>
+
+        <h3 id="q3-what-happens-on-exit-and-re-enter">3. What happens to the points when a student exits? When they enter again?</h3>
+        <p>
+          <code>EXIT</code> changes only <code>in_library</code> to 0. The <code>points</code>
+          column is not touched, so the balance stays. <code>ENTER</code> changes
+          <code>in_library</code> back to 1; the next tick adds to the stored balance, so it
+          continues from where it stopped.
+        </p>
+
+        <h3 id="q4-why-a-thread">4. Why does the server use a thread?</h3>
+        <p>
+          So the points timer can run while the main loop is waiting in <code>recvfrom()</code> for
+          the next packet. Without a thread, the server would sleep for 30 seconds and stop answering
+          clients during that time.
+        </p>
+
+        <h3 id="q5-what-is-sock-dgram">5. What is <code>SOCK_DGRAM</code>? How is it different from <code>SOCK_STREAM</code>?</h3>
+        <p>
+          <code>SOCK_DGRAM</code> is UDP: each message is a separate datagram, there is no connection
+          and no handshake, and delivery is not guaranteed. <code>SOCK_STREAM</code> is TCP: a
+          connection is established first, and bytes arrive in order and are retransmitted if lost.
+          Our Python side uses DGRAM; our C side uses STREAM.
+        </p>
+
+        <h3 id="q6-why-timeout-and-retry">6. Why does the client have a timeout and retry?</h3>
+        <p>
+          Because UDP can lose a packet, and without a timeout the menu would wait forever. The
+          client waits 3 seconds per attempt and tries three times; after that it prints
+          <code>no reply from server</code>.
+        </p>
+
+        <h3 id="q7-why-read-before-reply">7. Why does the server read the database before it replies?</h3>
+        <p>
+          The points are changed by a background thread and shared with the other server, so the
+          database is the only current truth. Reading it first means <code>GET</code> and
+          <code>RANK</code> show the real stored values, not an old copy in memory. It is also a
+          requirement of the project.
+        </p>
+
+        <h3 id="q8-what-if-mysql-not-ready">8. What happens if MySQL is not ready when the server starts?</h3>
+        <p>
+          <code>connect()</code> catches the error, prints <code>DB not ready, retrying...</code>,
+          sleeps 3 seconds and tries again. Docker Compose also waits for the database health check.
+          The server waits instead of crashing; once MySQL is up, it continues normally.
+        </p>
+
+        <h3 id="q9-what-does-my-users-do">9. What does <code>MY_USERS</code> do?</h3>
+        <p>
+          It is a comma-separated list from <code>docker-compose.yml</code> that tells this server
+          which students it owns. It is used to filter the points update and to reject
+          <code>ENTER</code>/<code>EXIT</code> for anyone else's student.
+        </p>
+
+        <h3 id="q10-ties-and-medals">10. Why can two students have the same points but different medals?</h3>
+        <p>
+          The ranking sorts by points first and by name alphabetically for ties. Medals are given by
+          position in that sorted list, so a tie is broken by the name, not by who earned first.
+        </p>
+
+        <div class="callout tip">
+          <div>
+            <span class="callout-title">One-sentence summary for Faiq</span>
+            "The Python side is a UDP server on 5002 that uses a background thread to add +10 every
+            30 seconds to its own students while they are inside, and a menu client that sends
+            ENTER, EXIT, GET or RANK and retries because UDP can lose packets."
+          </div>
+        </div>
+      </article>
+    </main>
+
+    <aside class="toc" aria-label="On this page"></aside>
+  </div>
+</div>
+</body>
+</html>

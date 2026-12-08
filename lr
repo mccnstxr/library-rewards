@@ -1,0 +1,70 @@
+#!/usr/bin/env sh
+# Short commands for the Library Rewards stack.
+#
+#   ./lr              show every command
+#   ./lr adam         start the C client as adam
+#   ./lr adila        start the Python client as adila
+#   ./lr up           build and start the stack
+#   ./lr ps           show the containers
+#   ./lr logs         follow both server logs
+#   ./lr reset        wipe the database and start fresh
+
+set -e
+cd "$(dirname "$0")"
+
+usage() {
+    echo "Library Rewards"
+    echo
+    echo "  ./lr <name>      start a client as that student"
+    echo "  ./lr up          docker compose up --build -d, then build the clients"
+    echo "  ./lr ps          docker compose ps"
+    echo "  ./lr logs        follow the server logs"
+    echo "  ./lr reset       wipe the database volume and start fresh"
+    echo
+    echo "  students"
+    echo "    python / UDP / port 5002 : adila, faiq"
+    echo "    c      / TCP / port 5001 : adam, syafi"
+    echo
+    echo "  dashboard: http://localhost:8080"
+}
+
+case "$1" in
+    "")
+        usage
+        ;;
+    up)
+        docker compose up --build -d
+        docker compose build client-c client-py
+        echo
+        echo "dashboard: http://localhost:8080"
+        ;;
+    ps|status)
+        docker compose ps
+        ;;
+    logs)
+        docker compose logs -f server-py server-c
+        ;;
+    reset)
+        docker compose down -v
+        docker compose up --build -d
+        docker compose build client-c client-py
+        ;;
+    dash|dashboard)
+        echo "dashboard: http://localhost:8080"
+        ;;
+    adam|syafi)
+        docker compose run --rm -e STUDENT="$1" client-c
+        ;;
+    adila|faiq)
+        docker compose run --rm -e STUDENT="$1" client-py
+        ;;
+    -h|--help|help)
+        usage
+        ;;
+    *)
+        echo "Unknown student: $1" >&2
+        echo >&2
+        usage >&2
+        exit 1
+        ;;
+esac

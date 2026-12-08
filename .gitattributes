@@ -1,0 +1,11 @@
+# Keep shell scripts LF so Linux/WSL does not choke on a CR from Windows.
+*.sh text eol=lf
+lr    text eol=lf
+
+# Docs are served over the web; LF is safest for these too.
+*.html text eol=lf
+*.css  text eol=lf
+*.js   text eol=lf
+
+# Windows PowerShell script keeps CRLF.
+*.ps1 text eol=crlf
