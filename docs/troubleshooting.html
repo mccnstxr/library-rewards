@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Troubleshooting · Library Rewards Documentation</title>
-<meta name="description" content="Fix common Library Rewards problems, do a full reset, and find every command you need.">
+<meta name="description" content="Fix the common Library Rewards problems and find every command you need.">
 <link rel="stylesheet" href="assets/style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐳</text></svg>">
 <script src="assets/nav.js"></script>
@@ -24,353 +24,98 @@
         <span class="eyebrow">Reference</span>
         <h1>Troubleshooting</h1>
         <p class="lede">
-          When something breaks, start with the three universal checks. If they do not explain the
-          problem, find your symptom in the table, or use the command cheat sheet at the bottom.
+          Most problems are one of three things: wrong folder, database not ready, or the wrong
+          student for that client.
         </p>
 
         <h2 id="first-three-checks">First three checks</h2>
-        <p>Always do these first — they solve most problems:</p>
         <ol class="steps">
           <li>
             <h3>Are you in the right folder?</h3>
             <pre><code>pwd</code></pre>
-            <p>It must end in <code>library-rewards</code>. If not, <code>cd ~/library-rewards</code> on Ubuntu or <code>cd C:\Users\you\Documents\library-rewards</code> on Windows.</p>
+            <p>It must end in <code>library-rewards</code>.</p>
           </li>
           <li>
-            <h3>Is the database healthy?</h3>
-            <pre><code>docker compose ps</code></pre>
-            <p>You want to see <code>db</code> as <code>Up (healthy)</code> and both servers as <code>Up</code>.</p>
+            <h3>Is everything running?</h3>
+            <pre><code>./lr ps</code></pre>
+            <p><code>library-db</code> should say <code>Up (healthy)</code>. The rest should say <code>Up</code>.</p>
           </li>
           <li>
             <h3>What does the server say?</h3>
-            <pre><code>docker compose logs --tail 30 server-py
-docker compose logs --tail 30 server-c</code></pre>
+            <pre><code>docker compose logs --tail 30 server-py</code></pre>
             <p>Read the last lines. The answer is almost always there.</p>
           </li>
         </ol>
 
-        <h2 id="ssh-and-the-virtual-machine">SSH and the virtual machine</h2>
-        <p>These apply to <strong>Path A</strong> (the Ubuntu Server VM). If you use WSL there is no SSH hop at all — you are already in the shell.</p>
-
+        <h2 id="common-problems">Common problems</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr></thead>
+            <thead><tr><th>Symptom</th><th>Fix</th></tr></thead>
             <tbody>
-              <tr>
-                <td><code>Connection refused</code> on SSH</td>
-                <td>OpenSSH server is not installed or not running in the guest.</td>
-                <td>From the VM console: <code>sudo apt install -y openssh-server</code>, then <code>sudo systemctl status ssh</code>.</td>
-              </tr>
-              <tr>
-                <td><code>Connection timed out</code> on SSH</td>
-                <td>Wrong IP address, or the hypervisor network does not reach the guest.</td>
-                <td>Run <code>ip a</code> in the console and check the address. VirtualBox NAT needs a forwarded port (<code>ssh -p 2222 you@127.0.0.1</code>); bridged or VMware NAT can use the guest address directly.</td>
-              </tr>
-              <tr>
-                <td>SSH session drops during a build</td>
-                <td>Idle/disconnect timeout killed the process tree.</td>
-                <td>Run long work inside <code>tmux</code>. Reconnect, then <code>tmux attach</code>.</td>
-              </tr>
-              <tr>
-                <td>Ubuntu VM refuses to boot after installing Docker Desktop</td>
-                <td>Hyper-V (used by WSL 2) and an old hypervisor cannot share virtualization.</td>
-                <td>Update VirtualBox (6.1+) or VMware Workstation (15.5.5+), or quit Docker Desktop while using the VM.</td>
-              </tr>
-              <tr>
-                <td><code>ssh</code> not recognised in PowerShell</td>
-                <td>Very old Windows build without the OpenSSH client.</td>
-                <td>Install it: <em>Settings → Apps → Optional features → Add a feature → OpenSSH Client</em>, or use PuTTY.</td>
-              </tr>
-              <tr>
-                <td>Client menu ignores your typing</td>
-                <td>Docker has no TTY attached over SSH.</td>
-                <td>Add <code>-it</code>: <code>docker compose run --rm -it client-py</code>.</td>
-              </tr>
-              <tr>
-                <td><code>nc: command not found</code></td>
-                <td><code>netcat</code> is not in a minimal Ubuntu install.</td>
-                <td><code>sudo apt install -y netcat-openbsd</code> — same command on the VM and in WSL.</td>
-              </tr>
-              <tr>
-                <td><code>tcpdump: command not found</code></td>
-                <td>Not installed by default.</td>
-                <td><code>sudo apt install -y tcpdump</code></td>
-              </tr>
-              <tr>
-                <td><code>tmux: command not found</code></td>
-                <td>Not installed by default.</td>
-                <td><code>sudo apt install -y tmux</code></td>
-              </tr>
-              <tr>
-                <td><code>./lr: Permission denied</code></td>
-                <td>The file lost its executable bit (common after cloning on Windows).</td>
-                <td><code>chmod +x lr</code> once. The repo ships a <code>.gitattributes</code> so future clones keep it.</td>
-              </tr>
-              <tr>
-                <td><code>./lr: /usr/bin/env: bad interpreter</code></td>
-                <td>The file has Windows (CRLF) line endings.</td>
-                <td><code>git config core.autocrlf false</code> then re-checkout, or convert once: <code>sed -i 's/\r$//' lr</code>.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h2 id="common-problems-and-fixes">Common problems and fixes</h2>
-
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr></thead>
-            <tbody>
-              <tr>
-                <td><code>docker: command not found</code></td>
-                <td>Docker not installed or the terminal is stale.</td>
-                <td>Redo <a href="install.html#step-2-install-docker">Step 2</a>, then close and reopen the terminal.</td>
-              </tr>
-              <tr>
-                <td><code>permission denied</code> for <code>/var/run/docker.sock</code></td>
-                <td>Your user is not in the <code>docker</code> group yet.</td>
-                <td><code>sudo usermod -aG docker $USER</code>, then log out and back in.</td>
-              </tr>
-              <tr>
-                <td><code>env file .../.env not found</code></td>
-                <td>You added an <code>env_file:</code> line to the compose file, or you are using an older copy of the project.</td>
-                <td><code>.env</code> is optional in this version. Either delete the <code>env_file:</code> line, or create the file with <code>cp .env.example .env</code>.</td>
-              </tr>
-              <tr>
-                <td><code>Cannot connect to the Docker daemon</code> (WSL)</td>
-                <td>Docker Desktop is not running, or WSL integration for Ubuntu is switched off.</td>
-                <td>Start Docker Desktop, then Settings → Resources → WSL Integration → enable Ubuntu → Apply &amp; Restart.</td>
-              </tr>
-              <tr>
-                <td><code>WSL 2 installation is incomplete</code></td>
-                <td>WSL 2 is missing or out of date. Docker Desktop needs it.</td>
-                <td>In an Administrator PowerShell: <code>wsl --install -d Ubuntu</code>, reboot, then <code>wsl --set-default-version 2</code>.</td>
-              </tr>
-              <tr>
-                <td>Docker commands fail in WSL with <em>"This is not supported"</em></td>
-                <td>The default distro is <code>docker-desktop</code>, Docker's internal one.</td>
-                <td><code>wsl --set-default Ubuntu</code>, then open a new Ubuntu tab.</td>
-              </tr>
-              <tr>
-                <td>Dashboard not loading at <code>localhost:8080</code></td>
-                <td><code>library-dashboard</code> is not running, or you are reaching it from the wrong machine.</td>
-                <td><code>docker compose ps</code> should list <code>library-dashboard</code>. Inside a VM, tunnel the port: <code>ssh -L 8080:localhost:8080 you@&lt;vm-ip&gt;</code>. See <a href="dashboard.html">Monitoring dashboard</a>.</td>
-              </tr>
-              <tr>
-                <td>Dashboard shows names you do not recognise (<code>student_py</code>)</td>
-                <td>The database volume still holds the old seed rows.</td>
-                <td>The table only re-seeds on an empty volume. Run <code>docker compose down -v</code> then <code>docker compose up --build -d</code>.</td>
-              </tr>
-              <tr>
-                <td>Client says <code>unknown user</code> or "Could not read your points"</td>
-                <td>You passed a name that is not in the current database — usually a stale volume or a typo.</td>
-                <td>Valid names are <code>adam</code>, <code>syafi</code> (C) and <code>adila</code>, <code>faiq</code> (Python). If the volume is old, do the <code>down -v</code> reset.</td>
-              </tr>
-              <tr>
-                <td>Dashboard <em>Time in</em> / <em>Time out</em> are blank</td>
-                <td>Nobody has entered or exited yet, so <code>entered_at</code> and <code>left_at</code> are still <code>NULL</code>.</td>
-                <td>Normal. Start a client and choose <code>1</code>, then look again.</td>
-              </tr>
-              <tr>
-                <td><code>port 8080 is already allocated</code></td>
-                <td>Another program is using 8080.</td>
-                <td>Stop that program, or map a different host port: change <code>"8080:8080"</code> to <code>"8081:8080"</code> in <code>docker-compose.yml</code> and open <code>localhost:8081</code>.</td>
-              </tr>
-              <tr>
-                <td><code>library-db</code> stays <code>starting</code></td>
-                <td>MySQL is still initialising.</td>
-                <td>Wait 30 seconds, run <code>docker compose ps</code> again.</td>
-              </tr>
-              <tr>
-                <td>Server log repeats <code>DB not ready, retrying</code></td>
-                <td>Database never became healthy, often an old/broken volume.</td>
-                <td>Full reset: <code>docker compose down -v</code>, then <code>docker compose up --build -d</code>.</td>
-              </tr>
-              <tr>
-                <td>Server container keeps restarting</td>
-                <td>Code error or a missing environment variable.</td>
-                <td><code>docker compose logs server-py</code>; read the last traceback. Send it to the leader.</td>
-              </tr>
-              <tr>
-                <td><span class="badge udp">UDP</span> <code>No reply ... retry 1/3</code></td>
-                <td>Python server stopped, still starting, or unreachable.</td>
-                <td><code>docker compose start server-py</code>; check <a href="install.html#step-6-check-that-everything-is-ready">Step 6</a>.</td>
-              </tr>
-              <tr>
-                <td><span class="badge tcp">TCP</span> <code>cannot connect to server</code></td>
-                <td>C server stopped or still starting.</td>
-                <td><code>docker compose start server-c</code>; check Step 6.</td>
-              </tr>
-              <tr>
-                <td><code>not my student</code></td>
-                <td>You used the wrong client or student name.</td>
-                <td>Python client: <code>adila</code> / <code>faiq</code>. C client: <code>adam</code> / <code>syafi</code>.</td>
-              </tr>
-              <tr>
-                <td>Points do not go up</td>
-                <td>Student is outside, or you did not wait for a tick.</td>
-                <td>Check <code>GET</code> shows <code>IN</code>; wait 30–40 seconds; look for <code>Updated +10</code> in the server log.</td>
-              </tr>
-              <tr>
-                <td>Points go up when nobody is playing</td>
-                <td>Someone quit while inside, so <code>in_library</code> is still 1.</td>
-                <td>Set everyone outside with the SQL command in the cheat sheet.</td>
-              </tr>
-              <tr>
-                <td>Code edited but nothing changed</td>
-                <td>The container is still running the old image.</td>
-                <td>Rebuild the right service: <code>up --build -d server-py</code> / <code>server-c</code>, or <code>build client-py</code> / <code>client-c</code>.</td>
-              </tr>
-              <tr>
-                <td><code>docker compose run</code> cannot find the client image</td>
-                <td>Clients were never built (they are not started by <code>up</code>).</td>
-                <td><code>docker compose build client-c client-py</code>.</td>
-              </tr>
-              <tr>
-                <td>Menu does not respond to typing</td>
-                <td>No interactive terminal attached.</td>
-                <td>Use <code>docker compose run --rm -it client-py</code> (add <code>-it</code>).</td>
-              </tr>
-              <tr>
-                <td>tcpdump says <code>No such device</code></td>
-                <td><code>$BR</code> is empty or wrong.</td>
-                <td>Run <code>ip -br addr</code> and pick the <code>br-...</code> interface with <code>172.x.0.1</code>.</td>
-              </tr>
-              <tr>
-                <td>tcpdump captures nothing</td>
-                <td>You started the capture after the request, or the filter uses the wrong port.</td>
-                <td>Start tcpdump first, then generate one request. TCP 5001, UDP 5002.</td>
-              </tr>
-              <tr>
-                <td>Timestamps look 8 hours behind</td>
-                <td>MySQL runs in UTC.</td>
-                <td>Normal. Malaysia is UTC+8; mention it before you are asked.</td>
-              </tr>
-              <tr>
-                <td>Full reset lost the points</td>
-                <td><code>down -v</code> deletes the database volume.</td>
-                <td>Expected. Start fresh and demonstrate from the seeded values.</td>
-              </tr>
+              <tr><td>Database stays <code>starting</code></td><td>MySQL is still initialising. Wait 30 seconds, run <code>./lr ps</code> again.</td></tr>
+              <tr><td>Server log repeats <code>DB not ready, retrying</code></td><td>Old or broken volume. Run <code>./lr reset</code>.</td></tr>
+              <tr><td>"Could not read your points" / <code>unknown user</code></td><td>The student name is not in the database. Run <code>./lr reset</code> if your volume is from an older version.</td></tr>
+              <tr><td><code>not my student</code></td><td>Wrong client for that student. <code>adila</code>/<code>faiq</code> use the Python client, <code>adam</code>/<code>syafi</code> use the C client — <code>./lr</code> picks the right one.</td></tr>
+              <tr><td>Points do not go up</td><td>The student is outside, or you did not wait 30 seconds. Check <code>3</code> shows <code>INSIDE</code>.</td></tr>
+              <tr><td>Points go up when nobody is playing</td><td>Someone quit while inside. Run <code>./lr reset</code>.</td></tr>
+              <tr><td><code>port is already allocated</code></td><td>Another copy is running. Run <code>docker compose down</code> in the other folder.</td></tr>
+              <tr><td>Dashboard will not load</td><td>Check <code>./lr ps</code> shows it Up. On a VM, tunnel it: <code>ssh -L 8080:localhost:8080 you@&lt;vm-ip&gt;</code>.</td></tr>
+              <tr><td>Code edited but nothing changed</td><td>The old image is still running. Rebuild: <code>docker compose up --build -d server-py</code>.</td></tr>
+              <tr><td>Menu ignores your typing</td><td>No terminal attached. Add <code>-it</code>: <code>docker compose run --rm -it client-py</code>.</td></tr>
+              <tr><td><code>./lr: Permission denied</code></td><td>Run <code>chmod +x lr</code> once.</td></tr>
+              <tr><td><code>docker: command not found</code> in WSL</td><td>WSL Integration is off. Docker Desktop → Settings → Resources → WSL Integration → enable Ubuntu.</td></tr>
+              <tr><td>Docker says "This is not supported" in WSL</td><td>You are in the wrong distro. Run <code>wsl --set-default Ubuntu</code> and open a new Ubuntu tab.</td></tr>
+              <tr><td><code>nc: command not found</code></td><td><code>sudo apt install -y netcat-openbsd</code></td></tr>
+              <tr><td>Timestamps look 8 hours behind</td><td>Normal. MySQL runs in UTC; Malaysia is UTC+8. The dashboard already converts it.</td></tr>
             </tbody>
           </table>
         </div>
 
         <h2 id="full-reset">Full reset</h2>
-        <p>Use this only when a normal restart does not fix the problem. It <strong>deletes the database volume</strong> and restores the four seeded rows.</p>
-        <pre><code>docker compose down -v
-docker compose up --build -d</code></pre>
-        <p>Then wait one minute and run <code>docker compose ps</code> again.</p>
+        <p>When nothing else works. This deletes the database and restarts everything:</p>
+        <pre><code>./lr reset</code></pre>
+        <p>Points return to syafi 20, faiq 10, adam 0, adila 0.</p>
 
         <div class="callout warning">
           <div>
             <span class="callout-title">down vs down -v</span>
-            <code>docker compose down</code> keeps the database volume, so points survive.
-            <code>docker compose down -v</code> deletes the volume and resets everything. Know which
-            one you are typing.
+            <code>docker compose down</code> keeps the database, so points survive.
+            <code>docker compose down -v</code> deletes it. <code>./lr reset</code> uses the second one.
           </div>
         </div>
 
-        <h2 id="command-cheat-sheet">Command cheat sheet</h2>
-        <p>Run everything from the <code>library-rewards</code> folder unless stated otherwise — on Ubuntu that is usually <code>~/library-rewards</code>.</p>
-
-        <h3 id="everyday">Everyday</h3>
-        <p>The <code>lr</code> helper wraps the common commands. It is the same <code>./lr</code> on the Ubuntu VM and inside WSL.</p>
+        <h2 id="commands">Commands</h2>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Command</th><th>What it does</th></tr></thead>
             <tbody>
-              <tr><td><code>./lr</code></td><td>Lists every command and which student uses which client.</td></tr>
-              <tr><td><code>./lr up</code></td><td>Build and start the database, servers and dashboard, then build the clients.</td></tr>
-              <tr><td><code>./lr ps</code></td><td>Shows what is running and whether the database is healthy.</td></tr>
-              <tr><td><code>./lr logs</code></td><td>Follows both server logs live.</td></tr>
-              <tr><td><code>./lr reset</code></td><td>Full reset: wipes the database volume and starts fresh.</td></tr>
-              <tr><td><code>./lr adam</code> · <code>./lr syafi</code></td><td>Starts the C client as that student.</td></tr>
-              <tr><td><code>./lr adila</code> · <code>./lr faiq</code></td><td>Starts the Python client as that student.</td></tr>
+              <tr><td><code>./lr</code></td><td>List every command and student.</td></tr>
+              <tr><td><code>./lr up</code></td><td>Build and start everything.</td></tr>
+              <tr><td><code>./lr ps</code></td><td>Show what is running.</td></tr>
+              <tr><td><code>./lr logs</code></td><td>Follow both server logs.</td></tr>
+              <tr><td><code>./lr reset</code></td><td>Wipe the database and start fresh.</td></tr>
+              <tr><td><code>./lr adam</code> · <code>./lr adila</code></td><td>Start a client as that student.</td></tr>
+              <tr><td><code>docker compose stop</code> / <code>start</code></td><td>Pause and resume without losing points.</td></tr>
             </tbody>
           </table>
         </div>
 
-        <h3 id="docker-compose-directly">docker compose directly</h3>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Command</th><th>What it does</th></tr></thead>
-            <tbody>
-              <tr><td><code>docker compose ps</code></td><td>Shows what is running and whether the database is healthy.</td></tr>
-              <tr><td><code>docker compose logs server-py server-c</code></td><td>Prints the servers' logs once.</td></tr>
-              <tr><td><code>docker compose logs -f server-py</code></td><td>Live log of one server. Ctrl+C stops watching, not the server.</td></tr>
-              <tr><td><code>docker compose stop</code> / <code>start</code></td><td>Pause and resume everything. Points are kept.</td></tr>
-              <tr><td><code>docker compose up --build -d</code></td><td>Build and start the database, servers and dashboard in the background.</td></tr>
-              <tr><td><code>docker compose down</code></td><td>Stop and remove the containers. The database volume is kept.</td></tr>
-              <tr><td><code>docker compose down -v</code></td><td>Full reset. Also deletes the database volume; points return to the starting values.</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h3 id="clients">Clients</h3>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Command</th><th>What it does</th></tr></thead>
-            <tbody>
-              <tr><td><code>./lr adila</code></td><td>Starts the Python menu as <code>adila</code> (same as <code>docker compose run --rm client-py</code>).</td></tr>
-              <tr><td><code>./lr adam</code></td><td>Starts the C menu as <code>adam</code> (same as <code>docker compose run --rm client-c</code>).</td></tr>
-              <tr><td><code>./lr faiq</code></td><td>Python menu as the second Python student.</td></tr>
-              <tr><td><code>./lr syafi</code></td><td>C menu as the second C student.</td></tr>
-              <tr><td><code>docker compose build client-c client-py</code></td><td>Rebuilds the clients after you edit their code.</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h3 id="database">Database</h3>
-        <div class="callout note">
-          <div>
-            <span class="callout-title">These are Bash commands</span>
-            They use <code>'\''</code> to escape a quote inside a single-quoted string, which works in
-            bash — so they run unchanged on the Ubuntu VM and in WSL. They will <em>not</em> work pasted
-            into PowerShell; use the Ubuntu shell for database commands.
-          </div>
-        </div>
-        <p>Show the whole table:</p>
+        <h2 id="look-inside-the-database">Look inside the database</h2>
         <pre><code>docker compose exec db sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" -e "SELECT * FROM user_scores;"'</code></pre>
-        <p class="small muted">The warning about a password on the command line is normal.</p>
+        <p class="small muted">The password warning is normal. These are bash commands, so run them in the Ubuntu shell, not PowerShell.</p>
 
-        <p>Send everyone outside and zero the points:</p>
-        <pre><code>docker compose exec db sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" -e "UPDATE user_scores SET points = 0, in_library = 0;"'</code></pre>
+        <h2 id="test-a-server-directly">Test a server directly</h2>
+        <p>No client needed. UDP needs <code>-u</code>, TCP does not:</p>
+        <pre><code>echo "RANK" | nc -u -w2 localhost 5002    # Python server
+echo "RANK" | nc -w2 localhost 5001       # C server</code></pre>
 
-        <p>Restore the seeded starting values:</p>
-        <pre><code>docker compose exec db sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" -e "UPDATE user_scores SET points = 0, in_library = 0, entered_at = NULL, left_at = NULL; UPDATE user_scores SET points = 20 WHERE user = '\''syafi'\''; UPDATE user_scores SET points = 10 WHERE user = '\''faiq'\'';"'</code></pre>
-
-        <p>Change one value by hand:</p>
-        <pre><code>docker compose exec db sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" -e "UPDATE user_scores SET points = 50 WHERE user = '\''adila'\'';"'</code></pre>
-
-        <h3 id="hand-testing-the-protocol">Hand-testing the protocol</h3>
-        <p>Python server — UDP, so <code>-u</code> is required:</p>
-        <pre><code>echo "RANK"            | nc -u -w2 localhost 5002
-echo "GET adila"  | nc -u -w2 localhost 5002
-echo "ENTER adila"| nc -u -w2 localhost 5002
-echo "EXIT adila" | nc -u -w2 localhost 5002</code></pre>
-
-        <p>C server — TCP, no <code>-u</code>:</p>
-        <pre><code>echo "RANK"           | nc -w2 localhost 5001
-echo "GET adam"  | nc -w2 localhost 5001
-echo "ENTER adam"| nc -w2 localhost 5001
-echo "EXIT adam" | nc -w2 localhost 5001</code></pre>
-
-        <h3 id="rebuild-after-editing-code">Rebuild after editing code</h3>
-        <pre><code>docker compose up --build -d server-py    # after editing server.py
-docker compose up --build -d server-c     # after editing server.c
-docker compose build client-py            # after editing client.py
-docker compose build client-c             # after editing client.c</code></pre>
-
-        <h3 id="packet-capture">Packet capture (inside the Ubuntu VM)</h3>
-        <pre><code>BR=$(ip -br addr | awk '/^br-/{print $1; exit}')
-echo "$BR"
+        <h2 id="packet-capture">Packet capture</h2>
+        <p>Only works inside the Ubuntu VM. Capture on the Docker bridge, not <code>lo</code>:</p>
+        <pre><code>sudo apt install -y tcpdump
+BR=$(ip -br addr | awk '/^br-/{print $1; exit}')
 sudo tcpdump -i "$BR" -n -c 20 'tcp port 5001'
 sudo tcpdump -i "$BR" -n -c 6  'udp port 5002'</code></pre>
-
-        <h3 id="check-the-published-ports">Check the published ports</h3>
-        <pre><code>ss -ltnp | grep 5001
-ss -lunp | grep 5002</code></pre>
-        <p class="small muted">The same <code>ss</code> commands work in WSL.</p>
+        <p>TCP shows a handshake and about 10 packets. UDP shows 2 — one request, one reply.</p>
       </article>
     </main>
 

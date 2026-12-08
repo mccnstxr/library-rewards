@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Overview · Library Rewards Documentation</title>
-<meta name="description" content="Library Rewards is a five-container Docker project for ITT440 Network Programming. This page explains what it does before you install anything.">
+<title>Library Rewards Documentation</title>
+<meta name="description" content="Library Rewards: how to run it and how it works.">
 <link rel="stylesheet" href="assets/style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐳</text></svg>">
 <script src="assets/nav.js"></script>
@@ -21,254 +21,91 @@
   <div class="main">
     <main class="content" id="main-content">
       <article>
-        <span class="eyebrow">Getting started</span>
+        <span class="eyebrow">Start here</span>
         <h1>Library Rewards</h1>
         <p class="lede">
-          A small system where students earn points while they are inside a library.
-          It runs as six Docker containers on one machine: a MySQL database, a Python
-          server and client that talk over UDP, a C server and client that talk over TCP,
-          and a read-only monitoring dashboard. These docs explain the whole thing from
-          zero — no prior knowledge assumed.
+          Students earn points while they are inside a library. Two servers share one MySQL
+          database — Python over UDP, C over TCP — and a dashboard shows the live state.
         </p>
+
+        <h2 id="quick-start">Quick start</h2>
+        <p>Four commands. The first one only if you have run this before.</p>
+        <pre><code>./lr reset        # first time only: wipes the database
+./lr up           # build and start everything
+./lr adam         # start a client
+./lr              # list all commands</code></pre>
+        <p>Then open <code>http://localhost:8080</code> for the dashboard.</p>
 
         <div class="callout note">
           <div>
-            <span class="callout-title">Where these docs came from</span>
-            Your friend gave you five files: two PDF guides, a Docker lecture deck, a
-            storybook presentation, and the grading rubric. They all describe the same
-            project but in different words. These docs merge them into one clear path:
-            <strong>install → configure → run → understand</strong>.
+            <span class="callout-title">Nothing installed yet?</span>
+            Do <a href="install.html">Installation</a> first — it covers an Ubuntu virtual machine
+            and Windows with WSL.
           </div>
         </div>
 
-        <h2 id="what-this-project-is">What this project is</h2>
-        <p>
-          The assignment (ITT440 Network Programming, Group Project) asks you to deploy
-          three kinds of containers and make them talk to each other on one network:
-        </p>
-        <ul>
-          <li>A <strong>database</strong> container — MySQL storing one row per student.</li>
-          <li>A <strong>socket server</strong> in C and another in Python.</li>
-          <li>A <strong>socket client</strong> in C and another in Python.</li>
-        </ul>
-        <p>
-          The project you were given — <strong>Library Rewards</strong> — implements exactly
-          that. It adds one twist that makes it easy to demo: the two servers deliberately
-          use <strong>different transports</strong>. The Python pair uses UDP, the C pair uses
-          TCP, so you can compare them side by side.
-        </p>
-
-        <div class="cards">
-          <a class="card" href="install.html">
-            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></div>
-            <h3>Install it</h3>
-            <p>Install Docker, clone the code, and get all six containers running.</p>
-          </a>
-          <a class="card" href="configure.html">
-            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6 2 2 0 1 1 13 4.6a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9 2 2 0 1 1 0 4Z"/></svg></div>
-            <h3>Configure it</h3>
-            <p>The optional <code>.env</code> file, ports, the student list and the database schema.</p>
-          </a>
-          <a class="card" href="usage.html">
-            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 3 14 9-14 9V3Z"/></svg></div>
-            <h3>Run it</h3>
-            <p>Start a client, use the menu, and watch a student earn points.</p>
-          </a>
-          <a class="card" href="dashboard.html">
-            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M6 10l3 3 3-4 3 5 3-3"/></svg></div>
-            <h3>Monitor it</h3>
-            <p>The live dashboard: who is inside, points, time in and time out.</p>
-          </a>
-          <a class="card" href="architecture.html">
-            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="8" y="14" width="8" height="7" rx="1"/><path d="M6.5 10v2a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-2"/></svg></div>
-            <h3>Understand it</h3>
-            <p>Containers, network, protocol, and the code on both sides.</p>
-          </a>
-        </div>
-
-        <h2 id="the-story-in-one-minute">The story in one minute</h2>
-        <p>A student walks into a library. Then this happens:</p>
-        <ol>
-          <li>A turnstile records that they are <strong>inside</strong>.</li>
-          <li>Every <strong>30 seconds</strong> the system adds <strong>10 points</strong> to their card.</li>
-          <li>When they walk out, the turnstile records them as <strong>outside</strong> and points stop growing.</li>
-          <li>The points they already earned are <strong>never deleted</strong>. They keep the balance.</li>
-          <li>When they walk in again, earning continues from that same balance.</li>
-          <li>At the end, the three highest balances get Gold, Silver and Bronze.</li>
-        </ol>
-        <p>Remember it with three things:</p>
-        <ul>
-          <li><code>in_library</code> is the turnstile: <code>1</code> = inside, <code>0</code> = outside.</li>
-          <li><code>points</code> is the bank balance. Leaving never deletes it.</li>
-          <li>The tick is the salary: <code>+10</code>, but only for rows where <code>in_library = 1</code>.</li>
-        </ul>
-
-        <h2 id="the-six-containers">The six containers</h2>
-        <p>
-          All six run on one machine. Docker gives each one its own small, isolated
-          computer, but they share one private network called <code>library-net</code>,
-          so they can talk to each other by name (<code>db</code>, <code>server-py</code>,
-          <code>server-c</code>).
-        </p>
+        <h2 id="the-students">The students</h2>
+        <p>Four students, two per server. A server refuses to change the other server's students.</p>
 
         <div class="table-wrap">
           <table>
-            <thead>
-              <tr><th>Container</th><th>Language</th><th>Protocol</th><th>Port</th><th>Job</th></tr>
-            </thead>
+            <thead><tr><th>Student</th><th>Client</th><th>Server</th><th>Port</th><th>Start with</th></tr></thead>
             <tbody>
-              <tr>
-                <td><code>library-db</code></td><td>MySQL 8.0</td><td>—</td><td>3306</td>
-                <td>Stores the table <code>user_scores</code>: every student, points, inside/outside, entry and exit times.</td>
-              </tr>
-              <tr>
-                <td><code>library-server-py</code></td><td>Python</td><td><span class="badge udp">UDP</span></td><td>5002</td>
-                <td>Adds <code>+10</code> every 30 s to <code>adila</code> and <code>faiq</code> while inside.</td>
-              </tr>
-              <tr>
-                <td><code>library-client-py</code></td><td>Python</td><td><span class="badge udp">UDP</span></td><td>—</td>
-                <td>The numbered menu you type into. Talks only to the Python server.</td>
-              </tr>
-              <tr>
-                <td><code>library-server-c</code></td><td>C</td><td><span class="badge tcp">TCP</span></td><td>5001</td>
-                <td>Adds <code>+10</code> every 30 s to <code>adam</code> and <code>syafi</code> while inside.</td>
-              </tr>
-              <tr>
-                <td><code>library-client-c</code></td><td>C</td><td><span class="badge tcp">TCP</span></td><td>—</td>
-                <td>The numbered menu you type into. Talks only to the C server.</td>
-              </tr>
-              <tr>
-                <td><code>library-dashboard</code></td><td>Python</td><td>HTTP</td><td>8080</td>
-                <td>The monitoring page. <strong>Read-only</strong> — it only ever runs a <code>SELECT</code> on the same table.</td>
-              </tr>
+              <tr><td><code>adam</code></td><td><code>client-c</code></td><td>C · <span class="badge tcp">TCP</span></td><td>5001</td><td><code>./lr adam</code></td></tr>
+              <tr><td><code>syafi</code></td><td><code>client-c</code></td><td>C · <span class="badge tcp">TCP</span></td><td>5001</td><td><code>./lr syafi</code></td></tr>
+              <tr><td><code>adila</code></td><td><code>client-py</code></td><td>Python · <span class="badge udp">UDP</span></td><td>5002</td><td><code>./lr adila</code></td></tr>
+              <tr><td><code>faiq</code></td><td><code>client-py</code></td><td>Python · <span class="badge udp">UDP</span></td><td>5002</td><td><code>./lr faiq</code></td></tr>
             </tbody>
           </table>
         </div>
 
-        <div class="callout tip">
-          <div>
-            <span class="callout-title">Four containers start automatically</span>
-            The database, the two servers and the dashboard start by themselves. The two clients are
-            <em>menus</em>, so you start one only when you want to act as a student. They live
-            in a Docker Compose "profile" called <code>client</code> — that is why a normal
-            <code>docker compose up</code> leaves them out.
-          </div>
-        </div>
-
-        <h2 id="who-owns-which-student">Who owns which student</h2>
-        <p>
-          Each server manages its own students and refuses to touch the other server's.
-          Each server keeps its list in an environment variable called <code>MY_USERS</code>.
-        </p>
-
+        <h2 id="the-containers">The containers</h2>
         <div class="table-wrap">
           <table>
-            <thead>
-              <tr><th>Server</th><th>Students it manages</th><th>Paired client</th><th>Default student</th></tr>
-            </thead>
+            <thead><tr><th>Container</th><th>What it does</th></tr></thead>
             <tbody>
-              <tr><td>Python · UDP · port 5002</td><td><code>adila</code>, <code>faiq</code></td><td>client-py</td><td><code>adila</code></td></tr>
-              <tr><td>C · TCP · port 5001</td><td><code>adam</code>, <code>syafi</code></td><td>client-c</td><td><code>adam</code></td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <p>Starting values, so the ranking looks interesting immediately:</p>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Student</th><th>Starting points</th><th>Managed by</th><th>Starts</th></tr>
-            </thead>
-            <tbody>
-              <tr><td><code>syafi</code></td><td>20</td><td>C server (TCP)</td><td>outside</td></tr>
-              <tr><td><code>faiq</code></td><td>10</td><td>Python server (UDP)</td><td>outside</td></tr>
-              <tr><td><code>adam</code></td><td>0</td><td>C server (TCP)</td><td>outside</td></tr>
-              <tr><td><code>adila</code></td><td>0</td><td>Python server (UDP)</td><td>outside</td></tr>
+              <tr><td><code>library-db</code></td><td>MySQL. Holds one row per student.</td></tr>
+              <tr><td><code>library-server-py</code></td><td>UDP server on 5002. Awards points to <code>adila</code> and <code>faiq</code>.</td></tr>
+              <tr><td><code>library-server-c</code></td><td>TCP server on 5001. Awards points to <code>adam</code> and <code>syafi</code>.</td></tr>
+              <tr><td><code>library-dashboard</code></td><td>Read-only web page on 8080.</td></tr>
+              <tr><td><code>client-py</code> / <code>client-c</code></td><td>The menus you type into. Started only when you run them.</td></tr>
             </tbody>
           </table>
         </div>
 
         <h2 id="how-points-work">How points work</h2>
-        <p>Both servers speak the same simple language: one text command per line.</p>
-
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Client sends</th><th>Server replies</th></tr></thead>
-            <tbody>
-              <tr><td><code>ENTER adila</code></td><td><code>OK|adila entered the library</code></td></tr>
-              <tr><td><code>ENTER adila</code> (again)</td><td><code>OK|adila is already inside the library</code></td></tr>
-              <tr><td><code>EXIT adila</code></td><td><code>OK|adila left the library</code></td></tr>
-              <tr><td><code>GET adila</code></td><td><code>adila|20|2026-12-05 10:30:00|Silver|IN</code></td></tr>
-              <tr><td><code>RANK</code></td><td>A numbered list of all four students, with points and medals</td></tr>
-              <tr><td><code>ENTER adam</code> sent to the Python server</td><td><code>ERROR|not my student</code></td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <p>The <code>GET</code> reply has five fields separated by <code>|</code>:</p>
-
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
-            <tbody>
-              <tr><td><code>adila</code></td><td>The student's name.</td></tr>
-              <tr><td><code>20</code></td><td>Current points in the database.</td></tr>
-              <tr><td><code>2026-12-05 10:30:00</code></td><td>When the row last changed (UTC — see the time-zone note).</td></tr>
-              <tr><td><code>Silver</code></td><td>Current medal: Gold, Silver, Bronze, or None for 4th place.</td></tr>
-              <tr><td><code>IN</code></td><td><code>IN</code> = inside the library, <code>OUT</code> = outside.</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h2 id="the-message-language">The message language</h2>
-        <p>A <code>RANK</code> reply looks like this:</p>
-        <pre><code>1. syafi - 20 pts - Gold - outside
-2. faiq - 10 pts - Silver - outside
-3. adam - 0 pts - Bronze - outside
-4. adila - 0 pts - - - outside</code></pre>
-        <p>
-          Highest points first. If two students tie, the name that comes first alphabetically
-          ranks higher. Only the top three get a medal; 4th place shows <code>-</code>.
-        </p>
-        <p class="small muted">
-          Small difference you may notice: the Python server returns the timestamp with a space
-          (<code>2026-12-05 10:30:00</code>), the C server with a letter <code>T</code>
-          (<code>2026-12-05T10:30:00</code>). Same time, different separator — do not let it
-          confuse you during the demo.
-        </p>
-
-        <h2 id="where-to-go-next">Where to go next</h2>
-        <p>If you have never run the project, follow these in order:</p>
         <ol>
-          <li><a href="install.html">Installation</a> — get it running on your machine.</li>
-          <li><a href="usage.html">Using the system</a> — be a student and watch points grow.</li>
-          <li><a href="dashboard.html">Monitoring dashboard</a> — watch it happen from the server side.</li>
-          <li><a href="architecture.html">Architecture</a> — understand how the pieces fit.</li>
-          <li>Then read only your own side: <a href="python.html">Python (UDP)</a> or <a href="c.html">C (TCP)</a>.</li>
+          <li>Choose <code>1</code> to enter — the row is marked <em>inside</em>.</li>
+          <li>Every 30 seconds each server adds <strong>10 points</strong> to its own students who are inside.</li>
+          <li>Choose <code>2</code> to exit — earning stops, but <strong>points are never deleted</strong>.</li>
+          <li>Enter again later and it continues from the same balance.</li>
         </ol>
 
-        <div class="callout warning">
+        <div class="callout tip">
           <div>
-            <span class="callout-title">Do not present the wrong folder</span>
-            There may be an older project on the same computer called something like
-            <code>4 - LIBRARY PROJECT</code>. It uses folder names <code>server-python</code> and
-            <code>client-python</code>, a table called <code>members</code>, and different students.
-            The correct one uses <code>server-py</code> / <code>client-py</code> and the table
-            <code>user_scores</code>. Check with <code>ls</code> and
-            <code>grep -m1 user_scores db/init.sql</code>.
+            <span class="callout-title">The one rule</span>
+            Inside earns, outside does not, leaving never deletes points.
           </div>
         </div>
 
-        <h2 id="a-note-about-your-friends-slides">A note about your friend's slides</h2>
-        <p>
-          Two of the files are presentations, not documentation. They are useful for the
-          <em>idea</em>, but they contain small inaccuracies — for example one slide swaps the
-          two ports (Python on 5001, C on 5002), and it names the students <code>py_user</code>
-          and <code>c_user</code>, which the actual code does not use. These docs follow the
-          real code, checked function by function. If a slide and these docs disagree,
-          trust <strong>these docs</strong>, and check the GitHub source.
-        </p>
+        <h2 id="what-to-read-next">What to read next</h2>
+        <div class="cards">
+          <a class="card" href="install.html">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></div>
+            <h3>Install</h3>
+            <p>Ubuntu VM or Windows with WSL.</p>
+          </a>
+          <a class="card" href="usage.html">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 3 14 9-14 9V3Z"/></svg></div>
+            <h3>Use it</h3>
+            <p>The menu, the dashboard, and the demo.</p>
+          </a>
+          <a class="card" href="architecture.html">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="8" y="14" width="8" height="7" rx="1"/></svg></div>
+            <h3>How it works</h3>
+            <p>Containers, the protocol, TCP vs UDP.</p>
+          </a>
+        </div>
       </article>
     </main>
 

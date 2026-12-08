@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Using the system · Library Rewards Documentation</title>
-<meta name="description" content="Start a client, use the menu, follow a student earning points, read the ranking, reset the data and run the five-minute demo.">
+<meta name="description" content="Start a client, use the menu, and watch a student earn points.">
 <link rel="stylesheet" href="assets/style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐳</text></svg>">
 <script src="assets/nav.js"></script>
@@ -24,37 +24,18 @@
         <span class="eyebrow">Getting started</span>
         <h1>Using the system</h1>
         <p class="lede">
-          Once the containers are running, using the project is simple: you start a client,
-          pick a student, and press numbers in a menu. This page walks you through it and then
-          gives you the five-minute demo script.
+          Start a client, pick a student, press numbers in a menu. Points grow on their own while
+          the student is inside.
         </p>
 
         <h2 id="starting-a-client">Starting a client</h2>
-        <p>
-          Use the <code>lr</code> helper at the top of the project. Give it a student's name and it
-          starts the right client for you — Python for <code>adila</code>/<code>faiq</code>, C for
-          <code>adam</code>/<code>syafi</code>:
-        </p>
+        <p>Give <code>./lr</code> a student's name and it starts the right client:</p>
         <pre><code>./lr adam        # C client (TCP)
-./lr syafi       # C client (TCP), second C student
+./lr syafi       # C client (TCP)
 ./lr adila       # Python client (UDP)
-./lr faiq        # Python client (UDP), second Python student</code></pre>
-        <p class="small muted">Same command on the Ubuntu VM and inside WSL. Run <code>./lr</code> with no name to see the full list.</p>
-
-        <p>Underneath, that is just the <code>STUDENT</code> variable — you can still run it by hand if you prefer:</p>
-        <pre><code>docker compose run --rm -e STUDENT=adam client-c
-docker compose run --rm -e STUDENT=faiq client-py</code></pre>
-
-        <div class="callout note">
-          <div>
-            <span class="callout-title">Why "run" and not "start"?</span>
-            The clients are in the <code>client</code> profile, so <code>docker compose up</code>
-            leaves them out. <code>run --rm</code> starts a fresh one and removes it when you quit.
-          </div>
-        </div>
+./lr faiq        # Python client (UDP)</code></pre>
 
         <h2 id="the-menu">The menu</h2>
-        <p>Every client shows the same five options:</p>
         <pre><code>=== Library Rewards: adila ===
 1. Enter library (start earning points)
 2. Exit library (stop earning, points are kept)
@@ -65,13 +46,13 @@ Choose 1-5:</code></pre>
 
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Choice</th><th>Sends</th><th>What it does</th></tr></thead>
+            <thead><tr><th>Choice</th><th>What it does</th></tr></thead>
             <tbody>
-              <tr><td><code>1</code></td><td><code>ENTER &lt;you&gt;</code></td><td>Sets <code>in_library = 1</code>. Points start growing on the next tick.</td></tr>
-              <tr><td><code>2</code></td><td><code>EXIT &lt;you&gt;</code></td><td>Sets <code>in_library = 0</code>. Points stop, but the balance stays.</td></tr>
-              <tr><td><code>3</code></td><td><code>GET &lt;you&gt;</code></td><td>Reads the row and prints points, medal, inside/outside, timestamp.</td></tr>
-              <tr><td><code>4</code></td><td><code>RANK</code></td><td>Reads everyone and prints the leaderboard.</td></tr>
-              <tr><td><code>5</code></td><td>—</td><td>Closes the program. Does <em>not</em> take you out of the library.</td></tr>
+              <tr><td><code>1</code></td><td>Enter. Points start growing on the next 30-second tick.</td></tr>
+              <tr><td><code>2</code></td><td>Exit. Points stop growing, but the balance stays.</td></tr>
+              <tr><td><code>3</code></td><td>Show your points, medal and status.</td></tr>
+              <tr><td><code>4</code></td><td>Show the ranking.</td></tr>
+              <tr><td><code>5</code></td><td>Quit. Does <em>not</em> take you out of the library.</td></tr>
             </tbody>
           </table>
         </div>
@@ -79,226 +60,83 @@ Choose 1-5:</code></pre>
         <div class="callout danger">
           <div>
             <span class="callout-title">Quitting is not leaving</span>
-            Choice <code>5</code> closes the menu but the student stays inside
-            (<code>in_library = 1</code>) and keeps earning. <strong>Always choose 2 before 5.</strong>
+            Choice <code>5</code> closes the menu but the student stays inside and keeps earning.
+            Always choose <code>2</code> before <code>5</code>.
           </div>
         </div>
 
-        <h2 id="walkthrough-a-student-earns-points">Walkthrough: a student earns points</h2>
-        <p>
-          Follow this exact order. The waits are there because points are added only every 30
-          seconds.
-        </p>
-
+        <h2 id="watch-a-student-earn-points">Watch a student earn points</h2>
         <ol class="steps">
-          <li>
-            <h3>Check first</h3>
-            <p>Choose <code>3</code>. You should see <code>adila: 0 points | medal: None | outside the library | ...</code></p>
-          </li>
-          <li>
-            <h3>Enter the library</h3>
-            <p>Choose <code>1</code>. You should see <code>[OK] adila entered the library</code>.</p>
-          </li>
-          <li>
-            <h3>Wait about 40 seconds, then check</h3>
-            <p>
-              Choose <code>3</code>. You should see about 10 points and <code>INSIDE the library</code>.
-              (If two ticks happen to land inside your wait, you may see 20 — that is normal.)
-            </p>
-          </li>
-          <li>
-            <h3>Exit</h3>
-            <p>Choose <code>2</code>. You should see <code>[OK] adila left the library</code>.</p>
-          </li>
-          <li>
-            <h3>Wait about 40 seconds, then check</h3>
-            <p>Choose <code>3</code>. The points are the same, but now it says outside. No new points were added after leaving.</p>
-          </li>
-          <li>
-            <h3>Enter again</h3>
-            <p>Choose <code>1</code>. <code>[OK] adila entered the library</code>.</p>
-          </li>
-          <li>
-            <h3>Wait about 40 seconds, then check</h3>
-            <p>Choose <code>3</code>. About 10 more points — it continued from the old total, not from zero.</p>
-          </li>
-          <li>
-            <h3>Quit</h3>
-            <p>Choose <code>5</code>. The container stops and you return to the Ubuntu prompt.</p>
-          </li>
+          <li><h3>Choose 3</h3><p>adila starts with 0 points, outside.</p></li>
+          <li><h3>Choose 1 to enter</h3><p>You should see <code>[OK] adila entered the library</code>.</p></li>
+          <li><h3>Wait 30 seconds, choose 3</h3><p>About 10 points, and it says <code>INSIDE</code>.</p></li>
+          <li><h3>Choose 2 to exit</h3><p>Points stop, but the balance is still there.</p></li>
+          <li><h3>Choose 1 again</h3><p>After another 30 seconds you get 10 more — continuing from the old total, not from zero.</p></li>
         </ol>
 
         <div class="callout warning">
           <div>
-            <span class="callout-title">The 40-second wait is the #1 source of panic</span>
-            Points arrive only on the 30-second tick. If you check immediately after entering you will
-            see the old number. Wait, then check again — this is normal, not a bug.
+            <span class="callout-title">The 30-second wait</span>
+            Points arrive only on the tick. If you check immediately after entering you will see the
+            old number. That is normal, not a bug.
           </div>
         </div>
 
         <h2 id="the-ranking">The ranking</h2>
-        <p>Choose <code>4</code> in either client. You should see:</p>
         <pre><code>1. syafi - 20 pts - Gold - outside
 2. faiq - 10 pts - Silver - outside
 3. adam - 0 pts - Bronze - outside
 4. adila - 0 pts - - - outside</code></pre>
+        <p>Highest points first. Ties go alphabetically. Top three get a medal.</p>
+
+        <h2 id="the-dashboard">The dashboard</h2>
         <p>
-          Ordered by points, highest first. Ties are broken by name (A–Z). Gold, Silver and Bronze
-          go to the top three; 4th place shows <code>-</code>.
+          Open <code>http://localhost:8080</code> while a client is running. It shows everyone's
+          points, status, time in and time out, and refreshes itself every 2 seconds.
         </p>
+        <p>It is read-only — it only reads the database and never changes anything.</p>
 
         <h2 id="resetting-the-data">Resetting the data</h2>
-        <p>
-          After a few demos the numbers become messy. Use these to get back to a predictable state.
-        </p>
+        <p>After a few demos the numbers get messy. Get back to the starting values:</p>
+        <pre><code>./lr reset</code></pre>
+        <p>That wipes the database and restarts everything. Points return to syafi 20, faiq 10, adam 0, adila 0.</p>
 
-        <h3 id="clean-start-restores-seed-values">Clean start (restores the seeded values, keeps the database)</h3>
-        <pre><code>docker compose exec db sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" -e "UPDATE user_scores SET points = 0, in_library = 0, entered_at = NULL, left_at = NULL; UPDATE user_scores SET points = 20 WHERE user = '\''syafi'\''; UPDATE user_scores SET points = 10 WHERE user = '\''faiq'\'';"'</code></pre>
-        <p class="small muted">
-          This sets everyone outside, gives the two seeded students their original points, and
-          leaves the other two at 0. The password warning is normal.
-        </p>
-
-        <h3 id="take-everyone-outside">Take everyone outside and zero the points</h3>
-        <pre><code>docker compose exec db sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" -e "UPDATE user_scores SET points = 0, in_library = 0;"'</code></pre>
-
-        <h3 id="full-reset-wipes-the-database">Full reset (wipes the database)</h3>
-        <pre><code>docker compose down -v
-docker compose up --build -d</code></pre>
-        <p>Wait about a minute. This restores the four rows exactly as <code>db/init.sql</code> defines them.</p>
-
-        <h2 id="the-five-minute-demo">The five-minute demo</h2>
-        <p>
-          This is the part the lecturer actually watches. Practise it twice with a timer.
-        </p>
-
-        <h3 id="setup">Setup</h3>
-        <ul>
-          <li>Stack running and the installation checks passed.</li>
-          <li>
-            Two shells open in the <code>library-rewards</code> folder. On the Ubuntu VM that means
-            two SSH windows (PowerShell <code>ssh</code> or PuTTY) or one tmux session split in two
-            (<span class="kbd">Ctrl</span>+<span class="kbd">B</span> then <code>%</code>). In WSL,
-            two Windows Terminal tabs are enough.
-          </li>
-          <li>One shell shows <code>docker compose logs -f server-py server-c</code>.</li>
-          <li>The other is for clients and commands.</li>
-          <li>Points reset with the clean-start command above, so the numbers are predictable.</li>
-        </ul>
-
+        <h2 id="the-demo">The demo</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Time</th><th>Do this</th><th>Say this (short version)</th></tr></thead>
+            <thead><tr><th>Time</th><th>Do this</th><th>Say this</th></tr></thead>
             <tbody>
-              <tr>
-                <td>0:00</td>
-                <td>Run <code>docker compose ps</code>. Point at the four background containers.</td>
-                <td>"These are the database, the two servers and the dashboard. The clients are menus, so they run only when we need them."</td>
-              </tr>
-              <tr>
-                <td>0:15</td>
-                <td>Open <code>http://localhost:8080</code> in a browser, next to the terminal.</td>
-                <td>"This is the server's own view. It only reads the database — every number here comes from MySQL, not from the client."</td>
-              </tr>
-              <tr>
-                <td>0:30</td>
-                <td>Show the two listening log lines.</td>
-                <td>"The Python server listens on UDP 5002; the C server listens on TCP 5001."</td>
-              </tr>
-              <tr>
-                <td>0:50</td>
-                <td>Run <code>./lr adila</code>. Choose 3, then 1.</td>
-                <td>"adila starts outside with 0 points. Entering changes only the inside flag."</td>
-              </tr>
-              <tr>
-                <td>1:05</td>
-                <td>Point at the dashboard, not the client.</td>
-                <td>"adila is INSIDE, with a time in. The client has not refreshed anything — the server wrote that."</td>
-              </tr>
-              <tr>
-                <td>1:10</td>
-                <td>Wait 35–40 seconds. Look at the dashboard again.</td>
-                <td>"The background thread added 10 points because the student is inside."</td>
-              </tr>
-              <tr>
-                <td>1:40</td>
-                <td>Choose 2 (exit). Wait 35–40 seconds. Check both.</td>
-                <td>"The points stopped growing, but the balance is still there, and the dashboard shows the time out. Leaving never deletes points."</td>
-              </tr>
-              <tr>
-                <td>2:20</td>
-                <td>Choose 1 again, wait, choose 3.</td>
-                <td>"Entering again continues from the old balance. This is the requirement."</td>
-              </tr>
-              <tr>
-                <td>2:50</td>
-                <td>Run <code>./lr adam</code> in the second window. Choose 1, wait, 3, then 2.</td>
-                <td>"The C side does the same thing over TCP, with a pthread instead of a Python thread — and the same dashboard shows it."</td>
-              </tr>
-              <tr>
-                <td>3:40</td>
-                <td>Choose 4 in either client.</td>
-                <td>"Ranking is ordered by points, ties alphabetically. Gold, Silver, Bronze for the top three."</td>
-              </tr>
-              <tr>
-                <td>4:10</td>
-                <td>Use <code>nc</code> to send <code>ENTER adila</code> to the C port.</td>
-                <td>"Each server rejects the other server's students with not my student. Ownership is enforced."</td>
-              </tr>
-              <tr>
-                <td>4:30</td>
-                <td>Stop the Python server, then choose 3 in the Python client.</td>
-                <td>"UDP has no connection, so the client retries and then times out instead of failing instantly."</td>
-              </tr>
-              <tr>
-                <td>4:50</td>
-                <td>Start it again, choose 3.</td>
-                <td>"Once the server is back, the same client works again — no reconnect logic was needed."</td>
-              </tr>
+              <tr><td>0:00</td><td><code>./lr ps</code></td><td>"Database, two servers and the dashboard. The clients run only when we need them."</td></tr>
+              <tr><td>0:15</td><td>Open <code>localhost:8080</code></td><td>"This is the server's view. Every number comes from MySQL, not from the client."</td></tr>
+              <tr><td>0:30</td><td><code>./lr adila</code>, choose 3 then 1</td><td>"adila starts outside with 0 points. Entering changes only the inside flag."</td></tr>
+              <tr><td>0:45</td><td>Point at the dashboard</td><td>"adila is INSIDE, with a time in. The server wrote that, not the client."</td></tr>
+              <tr><td>1:15</td><td>Wait 30s, look again</td><td>"The background thread added 10 points because the student is inside."</td></tr>
+              <tr><td>1:45</td><td>Choose 2, wait, check</td><td>"Points stopped growing but are kept. Leaving never deletes points."</td></tr>
+              <tr><td>2:15</td><td>Choose 1 again, wait, check</td><td>"Entering again continues from the old balance. This is the core requirement."</td></tr>
+              <tr><td>2:45</td><td><code>./lr adam</code> in a second window</td><td>"The C side does the same over TCP, with a pthread instead of a Python thread."</td></tr>
+              <tr><td>3:30</td><td>Choose 4</td><td>"Ranking ordered by points, ties alphabetical, medals for the top three."</td></tr>
+              <tr><td>4:00</td><td><code>echo "ENTER adila" | nc -w2 localhost 5001</code></td><td>"Each server rejects the other's students — ownership is enforced."</td></tr>
             </tbody>
           </table>
         </div>
 
         <div class="callout tip">
           <div>
-            <span class="callout-title">If you are running late</span>
-            Cut the C client section short. <strong>Never</strong> cut the exit-and-re-enter sequence —
-            that is the core requirement.
+            <span class="callout-title">If time runs short</span>
+            Cut the C client section. Never cut the exit-and-re-enter sequence — that is the
+            requirement.
           </div>
         </div>
 
-        <p>To demonstrate ownership, run in a second terminal while a client is open:</p>
-        <pre><code>echo "ENTER adila" | nc -w2 localhost 5001</code></pre>
-        <p><strong>You should see</strong> <code>ERROR|not my student</code> — the C server refuses a Python student.</p>
-        <div class="callout note">
-          <div>
-            <span class="callout-title">Install <code>nc</code> once</span>
-            If you get <em>command not found</em>, run <code>sudo apt install -y netcat-openbsd</code>.
-            Same on the Ubuntu VM and in WSL.
-          </div>
-        </div>
-
-        <h2 id="taking-screenshots">Taking screenshots</h2>
-        <p>Take these before the presentation day, while the stack is fresh:</p>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Capture</th><th>Why</th></tr></thead>
-            <tbody>
-              <tr><td><code>docker compose ps</code> with four running containers</td><td>Proves the stack is up.</td></tr>
-              <tr><td>The dashboard with a student INSIDE, showing time in and points</td><td>Proves server-side state and timestamps.</td></tr>
-              <tr><td>The two listening log lines (5002 UDP, 5001 TCP)</td><td>Proves the protocols and ports.</td></tr>
-              <tr><td>The Python client menu before entering</td><td>Shows the interface.</td></tr>
-              <tr><td>Points after the first tick, with INSIDE visible</td><td>Proves points grow while inside.</td></tr>
-              <tr><td>Same points after exiting, with outside visible</td><td>Proves points are kept but stop growing.</td></tr>
-              <tr><td>Points after entering again (continued from old total)</td><td>Proves the core requirement.</td></tr>
-              <tr><td>The <code>RANK</code> list with Gold, Silver, Bronze</td><td>Proves the ranking and medals.</td></tr>
-              <tr><td>The <code>not my student</code> error</td><td>Proves ownership is enforced.</td></tr>
-              <tr><td>The TCP packet capture showing the handshake</td><td>See <a href="tcp-udp.html">TCP vs UDP</a>.</td></tr>
-              <tr><td>The UDP packet capture showing one request and one reply</td><td>See <a href="tcp-udp.html">TCP vs UDP</a>.</td></tr>
-              <tr><td>The client error while a server is stopped</td><td>Proves the failure behaviour differs.</td></tr>
-            </tbody>
-          </table>
-        </div>
+        <h2 id="screenshots-to-take">Screenshots to take</h2>
+        <ul>
+          <li><code>./lr ps</code> with all four containers up</li>
+          <li>The dashboard with a student INSIDE</li>
+          <li>The two listening log lines (UDP 5002, TCP 5001)</li>
+          <li>Points after a tick, then after exiting, then after re-entering</li>
+          <li>The ranking with medals</li>
+          <li>The <code>not my student</code> error</li>
+        </ul>
       </article>
     </main>
 
