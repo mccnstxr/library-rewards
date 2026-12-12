@@ -82,8 +82,14 @@ static void set_status(const char *user, int inside, char *out, size_t n) {
         snprintf(out, n, "OK|%s is already %s the library", user, inside ? "inside" : "outside");
     } else {
         char q[256];
-        snprintf(q, sizeof q, "UPDATE user_scores SET in_library = %d WHERE user = '%s'",
-                 inside, user);
+        if (inside)
+            snprintf(q, sizeof q,
+                     "UPDATE user_scores SET in_library = 1, entered_at = NOW(), "
+                     "left_at = NULL WHERE user = '%s'", user);
+        else
+            snprintf(q, sizeof q,
+                     "UPDATE user_scores SET in_library = 0, left_at = NOW() "
+                     "WHERE user = '%s'", user);
         if (mysql_query(c, q))
             snprintf(out, n, "ERROR|db");
         else

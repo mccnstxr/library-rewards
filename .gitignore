@@ -1,1 +1,4 @@
 .env
+
+# Local tool metadata, not part of the project
+.commandcode/

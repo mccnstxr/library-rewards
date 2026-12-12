@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Using the system · Library Rewards Documentation</title>
+<meta name="description" content="Start a client, use the menu, and watch a student earn points.">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐳</text></svg>">
+<script src="assets/nav.js"></script>
+<script src="assets/app.js" defer></script>
+</head>
+<body data-page="usage">
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<header class="topbar"></header>
+
+<div class="shell">
+  <aside class="sidebar" aria-label="Documentation navigation"></aside>
+
+  <div class="main">
+    <main class="content" id="main-content">
+      <article>
+        <span class="eyebrow">Getting started</span>
+        <h1>Using the system</h1>
+        <p class="lede">
+          Start a client, pick a student, press numbers in a menu. Points grow on their own while
+          the student is inside.
+        </p>
+
+        <h2 id="starting-a-client">Starting a client</h2>
+        <p>Give <code>./lr</code> a student's name and it starts the right client:</p>
+        <pre><code>./lr adam        # C client (TCP)
+./lr syafi       # C client (TCP)
+./lr adila       # Python client (UDP)
+./lr faiq        # Python client (UDP)</code></pre>
+
+        <h2 id="the-menu">The menu</h2>
+        <pre><code>=== Library Rewards: adila ===
+1. Enter library (start earning points)
+2. Exit library (stop earning, points are kept)
+3. Check my points
+4. Show ranking
+5. Quit this program
+Choose 1-5:</code></pre>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Choice</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr><td><code>1</code></td><td>Enter. Points start growing on the next 30-second tick.</td></tr>
+              <tr><td><code>2</code></td><td>Exit. Points stop growing, but the balance stays.</td></tr>
+              <tr><td><code>3</code></td><td>Show your points, medal and status.</td></tr>
+              <tr><td><code>4</code></td><td>Show the ranking.</td></tr>
+              <tr><td><code>5</code></td><td>Quit. Does <em>not</em> take you out of the library.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout danger">
+          <div>
+            <span class="callout-title">Quitting is not leaving</span>
+            Choice <code>5</code> closes the menu but the student stays inside and keeps earning.
+            Always choose <code>2</code> before <code>5</code>.
+          </div>
+        </div>
+
+        <h2 id="watch-a-student-earn-points">Watch a student earn points</h2>
+        <ol class="steps">
+          <li><h3>Choose 3</h3><p>adila starts with 0 points, outside.</p></li>
+          <li><h3>Choose 1 to enter</h3><p>You should see <code>[OK] adila entered the library</code>.</p></li>
+          <li><h3>Wait 30 seconds, choose 3</h3><p>About 10 points, and it says <code>INSIDE</code>.</p></li>
+          <li><h3>Choose 2 to exit</h3><p>Points stop, but the balance is still there.</p></li>
+          <li><h3>Choose 1 again</h3><p>After another 30 seconds you get 10 more — continuing from the old total, not from zero.</p></li>
+        </ol>
+
+        <div class="callout warning">
+          <div>
+            <span class="callout-title">The 30-second wait</span>
+            Points arrive only on the tick. If you check immediately after entering you will see the
+            old number. That is normal, not a bug.
+          </div>
+        </div>
+
+        <h2 id="the-ranking">The ranking</h2>
+        <pre><code>1. syafi - 20 pts - Gold - outside
+2. faiq - 10 pts - Silver - outside
+3. adam - 0 pts - Bronze - outside
+4. adila - 0 pts - - - outside</code></pre>
+        <p>Highest points first. Ties go alphabetically. Top three get a medal.</p>
+
+        <h2 id="the-dashboard">The dashboard</h2>
+        <p>
+          Open <code>http://localhost:8080</code> while a client is running. It shows everyone's
+          points, status, time in and time out, and refreshes itself every 2 seconds.
+        </p>
+        <p>It is read-only — it only reads the database and never changes anything.</p>
+
+        <h2 id="resetting-the-data">Resetting the data</h2>
+        <p>After a few demos the numbers get messy. Get back to the starting values:</p>
+        <pre><code>./lr reset</code></pre>
+        <p>That wipes the database and restarts everything. Points return to syafi 20, faiq 10, adam 0, adila 0.</p>
+
+        <h2 id="the-demo">The demo</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Time</th><th>Do this</th><th>Say this</th></tr></thead>
+            <tbody>
+              <tr><td>0:00</td><td><code>./lr ps</code></td><td>"Database, two servers and the dashboard. The clients run only when we need them."</td></tr>
+              <tr><td>0:15</td><td>Open <code>localhost:8080</code></td><td>"This is the server's view. Every number comes from MySQL, not from the client."</td></tr>
+              <tr><td>0:30</td><td><code>./lr adila</code>, choose 3 then 1</td><td>"adila starts outside with 0 points. Entering changes only the inside flag."</td></tr>
+              <tr><td>0:45</td><td>Point at the dashboard</td><td>"adila is INSIDE, with a time in. The server wrote that, not the client."</td></tr>
+              <tr><td>1:15</td><td>Wait 30s, look again</td><td>"The background thread added 10 points because the student is inside."</td></tr>
+              <tr><td>1:45</td><td>Choose 2, wait, check</td><td>"Points stopped growing but are kept. Leaving never deletes points."</td></tr>
+              <tr><td>2:15</td><td>Choose 1 again, wait, check</td><td>"Entering again continues from the old balance. This is the core requirement."</td></tr>
+              <tr><td>2:45</td><td><code>./lr adam</code> in a second window</td><td>"The C side does the same over TCP, with a pthread instead of a Python thread."</td></tr>
+              <tr><td>3:30</td><td>Choose 4</td><td>"Ranking ordered by points, ties alphabetical, medals for the top three."</td></tr>
+              <tr><td>4:00</td><td><code>echo "ENTER adila" | nc -w2 localhost 5001</code></td><td>"Each server rejects the other's students — ownership is enforced."</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout tip">
+          <div>
+            <span class="callout-title">If time runs short</span>
+            Cut the C client section. Never cut the exit-and-re-enter sequence — that is the
+            requirement.
+          </div>
+        </div>
+
+        <h2 id="screenshots-to-take">Screenshots to take</h2>
+        <ul>
+          <li><code>./lr ps</code> with all four containers up</li>
+          <li>The dashboard with a student INSIDE</li>
+          <li>The two listening log lines (UDP 5002, TCP 5001)</li>
+          <li>Points after a tick, then after exiting, then after re-entering</li>
+          <li>The ranking with medals</li>
+          <li>The <code>not my student</code> error</li>
+        </ul>
+      </article>
+    </main>
+
+    <aside class="toc" aria-label="On this page"></aside>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installation · Library Rewards Documentation</title>
+<meta name="description" content="Install Library Rewards on an Ubuntu Server VM or on Windows with WSL 2.">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐳</text></svg>">
+<script src="assets/nav.js"></script>
+<script src="assets/app.js" defer></script>
+</head>
+<body data-page="install">
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<header class="topbar"></header>
+
+<div class="shell">
+  <aside class="sidebar" aria-label="Documentation navigation"></aside>
+
+  <div class="main">
+    <main class="content" id="main-content">
+      <article>
+        <span class="eyebrow">Getting started</span>
+        <h1>Installation</h1>
+        <p class="lede">
+          Pick one path — an <strong>Ubuntu Server VM</strong> or <strong>Windows with WSL 2</strong>.
+          After that, the steps are the same on both.
+        </p>
+
+        <h2 id="path-a-ubuntu-server-vm">Path A — Ubuntu Server VM</h2>
+        <p>Create a VM in VMware or VirtualBox with these settings:</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+            <tbody>
+              <tr><td>ISO</td><td>Ubuntu Server LTS (22.04 or 24.04)</td></tr>
+              <tr><td>Memory</td><td>4096 MB</td></tr>
+              <tr><td>Processors</td><td>2</td></tr>
+              <tr><td>Disk</td><td>25 GB</td></tr>
+              <tr><td>Network</td><td>NAT (default is fine)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          During the Ubuntu install, choose <em>Use an entire disk</em> and
+          <strong>tick "Install OpenSSH server"</strong> — that lets you work over SSH instead of the
+          cramped VM console.
+        </p>
+        <p>Then install Docker on the VM:</p>
+        <pre><code>sudo apt update
+sudo apt install -y docker.io docker-compose-v2
+sudo usermod -aG docker $USER</code></pre>
+        <p>Log out and back in, then check it works:</p>
+        <pre><code>docker run --rm hello-world</code></pre>
+
+        <h2 id="path-b-windows-with-wsl">Path B — Windows with WSL 2</h2>
+        <p>In PowerShell <strong>as Administrator</strong>:</p>
+        <pre><code>wsl --install -d Ubuntu</code></pre>
+        <p>Reboot, then give Ubuntu the Docker engine:</p>
+        <ol>
+          <li>Install <strong>Docker Desktop</strong> and start it. Wait for <em>Engine running</em>.</li>
+          <li>
+            Open <em>Settings → Resources → WSL Integration</em>, switch on <strong>Ubuntu</strong>,
+            then <strong>Apply &amp; Restart</strong>.
+          </li>
+          <li>Make Ubuntu the default so <code>wsl</code> opens the right shell: <code>wsl --set-default Ubuntu</code></li>
+        </ol>
+        <p>Open the <strong>Ubuntu tab</strong> in Windows Terminal, then find the project:</p>
+        <pre><code>cd "/mnt/c/Users/you/Documents/GitHub/library-rewards"</code></pre>
+
+        <div class="callout note">
+          <div>
+            <span class="callout-title">If docker is not found inside Ubuntu</span>
+            The WSL Integration toggle in step 2 was skipped. Switch it on and restart Docker Desktop.
+          </div>
+        </div>
+
+        <h2 id="get-the-code">Get the code</h2>
+        <pre><code>git clone https://github.com/mccnstxr/library-rewards.git
+cd library-rewards</code></pre>
+
+        <h2 id="run-it">Run it</h2>
+        <pre><code>./lr up</code></pre>
+        <p>The first build takes 5–10 minutes. When it finishes, check four containers are running:</p>
+        <pre><code>./lr ps</code></pre>
+        <pre><code>library-db          Up (healthy)
+library-server-py   Up
+library-server-c    Up
+library-dashboard   Up</code></pre>
+
+        <h2 id="open-the-dashboard">Open the dashboard</h2>
+        <p>Go to <code>http://localhost:8080</code> in your browser. You should see four students, all outside.</p>
+        <p class="small muted">On the VM path there is no browser inside Ubuntu. From Windows, tunnel the port: <code>ssh -L 8080:localhost:8080 you@&lt;vm-ip&gt;</code>, then open localhost:8080.</p>
+
+        <h2 id="start-a-client">Start a client</h2>
+        <pre><code>./lr adam</code></pre>
+        <p>Choose <code>1</code> to enter, wait about 30 seconds, then <code>3</code> to check points. You should see about 10 points and <code>INSIDE</code>.</p>
+
+        <div class="callout warning">
+          <div>
+            <span class="callout-title">If ./lr says Permission denied</span>
+            Run <code>chmod +x lr</code> once.
+          </div>
+        </div>
+
+        <h2 id="if-something-goes-wrong">If something goes wrong</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Symptom</th><th>Fix</th></tr></thead>
+            <tbody>
+              <tr><td>Database stays <code>starting</code></td><td>MySQL is still initialising. Wait 30 seconds and run <code>./lr ps</code> again.</td></tr>
+              <tr><td>Client says "Could not read your points"</td><td>The database is not ready yet, or your volume is from an older version. Run <code>./lr reset</code>.</td></tr>
+              <tr><td><code>port is already allocated</code></td><td>Another copy is running. Run <code>docker compose down</code> in the other folder.</td></tr>
+              <tr><td>Dashboard will not load</td><td>Check <code>./lr ps</code> shows the dashboard as Up. On a VM, use the SSH tunnel above.</td></tr>
+              <tr><td>Nothing works at all</td><td>Run <code>./lr reset</code> — it wipes the database and rebuilds everything.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </main>
+
+    <aside class="toc" aria-label="On this page"></aside>
+  </div>
+</div>
+</body>
+</html>

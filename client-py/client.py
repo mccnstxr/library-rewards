@@ -8,7 +8,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 HOST = os.getenv("SERVER_HOST", "server-py")
 PORT = int(os.getenv("SERVER_PORT", "5002"))
-USER = os.getenv("STUDENT", "student_py")
+USER = os.getenv("STUDENT", "adila")
 
 INNER = 60                      # dashes between the corner characters
 WIDTH = INNER - 2               # characters available inside a row

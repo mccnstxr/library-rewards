@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library Rewards Documentation</title>
+<meta name="description" content="Library Rewards: how to run it and how it works.">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐳</text></svg>">
+<script src="assets/nav.js"></script>
+<script src="assets/app.js" defer></script>
+</head>
+<body data-page="overview">
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<header class="topbar"></header>
+
+<div class="shell">
+  <aside class="sidebar" aria-label="Documentation navigation"></aside>
+
+  <div class="main">
+    <main class="content" id="main-content">
+      <article>
+        <span class="eyebrow">Start here</span>
+        <h1>Library Rewards</h1>
+        <p class="lede">
+          Students earn points while they are inside a library. Two servers share one MySQL
+          database — Python over UDP, C over TCP — and a dashboard shows the live state.
+        </p>
+
+        <h2 id="quick-start">Quick start</h2>
+        <p>Four commands. The first one only if you have run this before.</p>
+        <pre><code>./lr reset        # first time only: wipes the database
+./lr up           # build and start everything
+./lr adam         # start a client
+./lr              # list all commands</code></pre>
+        <p>Then open <code>http://localhost:8080</code> for the dashboard.</p>
+
+        <div class="callout note">
+          <div>
+            <span class="callout-title">Nothing installed yet?</span>
+            Do <a href="install.html">Installation</a> first — it covers an Ubuntu virtual machine
+            and Windows with WSL.
+          </div>
+        </div>
+
+        <h2 id="the-students">The students</h2>
+        <p>Four students, two per server. A server refuses to change the other server's students.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Student</th><th>Client</th><th>Server</th><th>Port</th><th>Start with</th></tr></thead>
+            <tbody>
+              <tr><td><code>adam</code></td><td><code>client-c</code></td><td>C · <span class="badge tcp">TCP</span></td><td>5001</td><td><code>./lr adam</code></td></tr>
+              <tr><td><code>syafi</code></td><td><code>client-c</code></td><td>C · <span class="badge tcp">TCP</span></td><td>5001</td><td><code>./lr syafi</code></td></tr>
+              <tr><td><code>adila</code></td><td><code>client-py</code></td><td>Python · <span class="badge udp">UDP</span></td><td>5002</td><td><code>./lr adila</code></td></tr>
+              <tr><td><code>faiq</code></td><td><code>client-py</code></td><td>Python · <span class="badge udp">UDP</span></td><td>5002</td><td><code>./lr faiq</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="the-containers">The containers</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Container</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr><td><code>library-db</code></td><td>MySQL. Holds one row per student.</td></tr>
+              <tr><td><code>library-server-py</code></td><td>UDP server on 5002. Awards points to <code>adila</code> and <code>faiq</code>.</td></tr>
+              <tr><td><code>library-server-c</code></td><td>TCP server on 5001. Awards points to <code>adam</code> and <code>syafi</code>.</td></tr>
+              <tr><td><code>library-dashboard</code></td><td>Read-only web page on 8080.</td></tr>
+              <tr><td><code>client-py</code> / <code>client-c</code></td><td>The menus you type into. Started only when you run them.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="how-points-work">How points work</h2>
+        <ol>
+          <li>Choose <code>1</code> to enter — the row is marked <em>inside</em>.</li>
+          <li>Every 30 seconds each server adds <strong>10 points</strong> to its own students who are inside.</li>
+          <li>Choose <code>2</code> to exit — earning stops, but <strong>points are never deleted</strong>.</li>
+          <li>Enter again later and it continues from the same balance.</li>
+        </ol>
+
+        <div class="callout tip">
+          <div>
+            <span class="callout-title">The one rule</span>
+            Inside earns, outside does not, leaving never deletes points.
+          </div>
+        </div>
+
+        <h2 id="what-to-read-next">What to read next</h2>
+        <div class="cards">
+          <a class="card" href="install.html">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></div>
+            <h3>Install</h3>
+            <p>Ubuntu VM or Windows with WSL.</p>
+          </a>
+          <a class="card" href="usage.html">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 3 14 9-14 9V3Z"/></svg></div>
+            <h3>Use it</h3>
+            <p>The menu, the dashboard, and the demo.</p>
+          </a>
+          <a class="card" href="architecture.html">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="8" y="14" width="8" height="7" rx="1"/></svg></div>
+            <h3>How it works</h3>
+            <p>Containers, the protocol, TCP vs UDP.</p>
+          </a>
+        </div>
+      </article>
+    </main>
+
+    <aside class="toc" aria-label="On this page"></aside>
+  </div>
+</div>
+</body>
+</html>

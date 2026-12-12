@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works · Library Rewards Documentation</title>
+<meta name="description" content="How Library Rewards fits together: containers, one database, the protocol, and TCP vs UDP.">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐳</text></svg>">
+<script src="assets/nav.js"></script>
+<script src="assets/app.js" defer></script>
+</head>
+<body data-page="architecture">
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<header class="topbar"></header>
+
+<div class="shell">
+  <aside class="sidebar" aria-label="Documentation navigation"></aside>
+
+  <div class="main">
+    <main class="content" id="main-content">
+      <article>
+        <span class="eyebrow">How it works</span>
+        <h1>How it works</h1>
+        <p class="lede">
+          Two servers, one database. The Python pair uses UDP, the C pair uses TCP, and they never
+          talk to each other — they only meet inside MySQL.
+        </p>
+
+        <h2 id="the-big-picture">The big picture</h2>
+        <pre><code>   client-py                client-c
+      │  UDP :5002             │  TCP :5001
+   server-py                server-c
+      │                        │
+      └───────────┬────────────┘
+             ┌────▼─────┐        ┌──────────────┐
+             │    db    │◄───────┤  dashboard   │
+             │  MySQL   │ SELECT │  HTTP :8080  │
+             └──────────┘        └──────────────┘
+
+        all on one private network: library-net</code></pre>
+
+        <p>Points live in MySQL, not in the programs. That is the key decision:</p>
+        <ul>
+          <li>Both servers and both clients see the same numbers.</li>
+          <li>A restart does not lose points.</li>
+          <li>The dashboard reads the same table, so it always agrees with the servers.</li>
+        </ul>
+
+        <h2 id="the-database">The database</h2>
+        <p>One table, one row per student:</p>
+        <pre><code>user_scores
+┌──────────┬────────┬────────────┬────────────┬────────────┐
+│ user     │ points │ in_library │ entered_at │ left_at    │
+├──────────┼────────┼────────────┼────────────┼────────────┤
+│ syafi    │  20    │     0      │    NULL    │    NULL    │
+│ faiq     │  10    │     0      │    NULL    │    NULL    │
+│ adam     │   0    │     1      │  10:31:04  │    NULL    │
+│ adila    │   0    │     0      │  10:20:11  │  10:28:57  │
+└──────────┴────────┴────────────┴────────────┴────────────┘</code></pre>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Column</th><th>Meaning</th><th>Who writes it</th></tr></thead>
+            <tbody>
+              <tr><td><code>points</code></td><td>The balance.</td><td>Only the 30-second tick.</td></tr>
+              <tr><td><code>in_library</code></td><td>Turnstile: 1 inside, 0 outside.</td><td>Only <code>ENTER</code>/<code>EXIT</code>.</td></tr>
+              <tr><td><code>entered_at</code></td><td>When they last entered.</td><td>Only <code>ENTER</code>.</td></tr>
+              <tr><td><code>left_at</code></td><td>When they last left.</td><td>Only <code>EXIT</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="the-protocol">The protocol</h2>
+        <p>One text command per line, one text reply. Both servers speak it.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Command</th><th>Owner only?</th><th>Reply</th></tr></thead>
+            <tbody>
+              <tr><td><code>ENTER &lt;user&gt;</code></td><td>yes</td><td><code>OK|&lt;user&gt; entered the library</code></td></tr>
+              <tr><td><code>EXIT &lt;user&gt;</code></td><td>yes</td><td><code>OK|&lt;user&gt; left the library</code></td></tr>
+              <tr><td><code>GET &lt;user&gt;</code></td><td>no</td><td><code>&lt;user&gt;|&lt;points&gt;|&lt;time&gt;|&lt;medal&gt;|&lt;IN|OUT&gt;</code></td></tr>
+              <tr><td><code>RANK</code></td><td>no</td><td>Numbered leaderboard</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>Each server only accepts its own students. The wrong one gets <code>ERROR|not my student</code>.</p>
+
+        <h2 id="the-30-second-tick">The 30-second tick</h2>
+        <p>Each server runs a background thread that wakes every 30 seconds:</p>
+        <pre><code>UPDATE user_scores SET points = points + 10
+WHERE user = ? AND in_library = 1</code></pre>
+        <p>
+          The main loop stays free to answer clients. Without the thread, the server would sleep for
+          30 seconds and answer nobody.
+        </p>
+
+        <h2 id="tcp-vs-udp">TCP vs UDP</h2>
+        <p>TCP is a phone call. UDP is sending postcards.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th></th><th>TCP — C side, 5001</th><th>UDP — Python side, 5002</th></tr></thead>
+            <tbody>
+              <tr><td>Connection</td><td>Handshake first</td><td>None</td></tr>
+              <tr><td>Lost data</td><td>Resent automatically</td><td>Can be lost</td></tr>
+              <tr><td>Order</td><td>Guaranteed</td><td>Not guaranteed</td></tr>
+              <tr><td>Packets per request</td><td>About 10</td><td>2</td></tr>
+              <tr><td>Server down</td><td>Fails immediately</td><td>Times out after 3 retries</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          The C client opens a connection per request, sends one line, reads the reply, closes. The
+          Python client sends one datagram and waits 3 seconds, retrying three times — UDP gives no
+          reliability, so the client provides its own.
+        </p>
+
+        <div class="callout danger">
+          <div>
+            <span class="callout-title">One common mistake</span>
+            Do not say "TCP means the library knows when you quit." It does not. If a client closes
+            while inside, the row still says <code>in_library = 1</code> and keeps earning points.
+            Only <code>EXIT</code> takes a student out.
+          </div>
+        </div>
+
+        <h2 id="timestamps">Timestamps</h2>
+        <p>
+          MySQL runs in UTC, so raw client times are 8 hours behind Malaysia. The dashboard converts
+          them for display.
+        </p>
+
+        <h2 id="one-request-step-by-step">One request, step by step</h2>
+        <ol class="steps">
+          <li><h3>Choose 3 in the Python client</h3><p>It calls <code>ask("GET adila")</code>.</p></li>
+          <li><h3>One datagram goes to server-py:5002</h3><p>No connection is opened.</p></li>
+          <li><h3>The server reads and sorts the rows</h3><p><code>handle()</code> sees <code>GET</code>.</p></li>
+          <li><h3>It replies</h3><p><code>adila|10|2026-12-05 10:30:00|Bronze|IN</code></p></li>
+          <li><h3>The client splits the five fields</h3><p>And prints them.</p></li>
+        </ol>
+        <p>The C client does the same, but step 2 becomes "open a connection, send, read, close."</p>
+      </article>
+    </main>
+
+    <aside class="toc" aria-label="On this page"></aside>
+  </div>
+</div>
+</body>
+</html>

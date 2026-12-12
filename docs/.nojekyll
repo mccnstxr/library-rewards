@@ -1,0 +1,2 @@
+# Tells GitHub Pages to serve files as-is instead of running Jekyll.
+# Without this, folders and files starting with an underscore are skipped.

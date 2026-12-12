@@ -5,7 +5,7 @@ DB = dict(host=os.getenv("DB_HOST", "db"),
           user=os.getenv("MYSQL_USER"),
           password=os.getenv("MYSQL_PASSWORD"),
           database=os.getenv("MYSQL_DATABASE"))
-MY_USERS = os.getenv("MY_USERS", "student_py,student_py2").split(",")
+MY_USERS = os.getenv("MY_USERS", "adila,faiq").split(",")
 PORT = int(os.getenv("PORT", "5002"))
 INTERVAL = 30
 MEDALS = ["Gold", "Silver", "Bronze"]
@@ -55,11 +55,16 @@ def set_status(user, inside):
         result = "ERROR|unknown user"
     elif bool(row[0]) == inside:
         result = f"OK|{user} is already {'inside' if inside else 'outside'} the library"
-    else:
-        cur.execute("UPDATE user_scores SET in_library = %s WHERE user = %s",
-                    (1 if inside else 0, user))
+    elif inside:
+        cur.execute("UPDATE user_scores SET in_library = 1, "
+                    "entered_at = NOW(), left_at = NULL WHERE user = %s", (user,))
         conn.commit()
-        result = f"OK|{user} {'entered' if inside else 'left'} the library"
+        result = f"OK|{user} entered the library"
+    else:
+        cur.execute("UPDATE user_scores SET in_library = 0, left_at = NOW() "
+                    "WHERE user = %s", (user,))
+        conn.commit()
+        result = f"OK|{user} left the library"
     cur.close()
     conn.close()
     return result

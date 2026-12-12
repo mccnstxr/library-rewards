@@ -25,7 +25,7 @@ services:
       MYSQL_USER: ${MYSQL_USER:-libuser}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-wiwiwi}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-library}
-      MY_USERS: student_py,student_py2
+      MY_USERS: adila,faiq
       PORT: 5002
     ports:
       - "5002:5002/udp"
@@ -41,7 +41,7 @@ services:
     environment:
       SERVER_HOST: server-py
       SERVER_PORT: 5002
-      STUDENT: student_py
+      STUDENT: adila
     depends_on:
       - server-py
     networks:
@@ -55,7 +55,7 @@ services:
       MYSQL_USER: ${MYSQL_USER:-libuser}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-wiwiwi}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-library}
-      MY_USERS: student_c,student_c2
+      MY_USERS: adam,syafi
       PORT: 5001
     ports:
       - "5001:5001/tcp"
@@ -71,9 +71,28 @@ services:
     environment:
       SERVER_HOST: server-c
       SERVER_PORT: 5001
-      STUDENT: student_c
+      STUDENT: adam
     depends_on:
       - server-c
+    networks:
+      - library-net
+
+  dashboard:
+    build: ./dashboard
+    container_name: library-dashboard
+    environment:
+      DB_HOST: db
+      MYSQL_USER: ${MYSQL_USER:-libuser}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-wiwiwi}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-library}
+      OWNER_PY: adila,faiq
+      OWNER_C: adam,syafi
+      PORT: 8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
     networks:
       - library-net
 

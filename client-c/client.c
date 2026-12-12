@@ -308,7 +308,7 @@ int main(void) {
     HOST = getenv("SERVER_HOST") ? getenv("SERVER_HOST") : "server-c";
     const char *ps = getenv("SERVER_PORT");
     PORT = ps ? atoi(ps) : 5001;
-    USER = getenv("STUDENT") ? getenv("STUDENT") : "student_c";
+    USER = getenv("STUDENT") ? getenv("STUDENT") : "adam";
 
     char line[32], msg[128], reply[2048];
     for (;;) {
